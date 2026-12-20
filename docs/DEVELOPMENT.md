@@ -32,6 +32,18 @@ The Mac app registers Codex focus as its default. With Codex enabled, `StatusIte
 uses one text-only status item and `Menu/CodexFocusUsage.swift` draws the remaining quotas.
 The session takes priority unless weekly usage blocks it. Weekly and then local monthly quotas
 can supply a missing session. An em dash means there is no current value.
+For a local Codex account, the header and pace labels reuse the redacted menu model.
+`Menu/CodexFocusDetails.swift` reads the same inline dashboard as the full card, including its
+currency, history period and coverage notes. Totals shared across accounts carry the **This Mac** label.
+Credits, reset credits and extra quotas appear only when the model supplies them. **Details for Codex**
+opens the original breakdowns, history charts and contextual actions. Account selection stays on the
+parent menu so a change can refresh the rings. Fleet-only snapshots must never inherit this Mac’s account
+or spending data.
+
+The render test below produces both compact and detailed fixtures in light and dark appearances.
+Check the dashboard with inline costs enabled and verify that submenu-only costs stay off the summary.
+Check native submenu hover, account switching and chart navigation separately in a running app.
+
 Turn off **Settings → Menu Bar → Codex focus** to restore the saved full layout and provider controls.
 
 Only positive measured quotas with a known duration of at most seven days qualify other providers

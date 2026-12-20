@@ -720,7 +720,7 @@ struct InlineUsageDashboardContent: View {
         }
     }
 
-    private struct MiniUsageBars: View {
+    struct MiniUsageBars: View {
         let model: InlineUsageDashboardModel
         @Environment(\.menuItemHighlighted) private var isHighlighted
         @Environment(\.menuUsageBarSelection) private var injectedSelection

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct CodexFocusUsage {
     struct Lane {
+        let metricID: String
         let label: String
         let window: RateWindow
         let color: Color
@@ -24,13 +25,13 @@ struct CodexFocusUsage {
         var lanes: [Lane] = []
         // An exhausted weekly quota blocks a fresh session until the weekly reset.
         if let session, weekly?.remainingPercent != 0 {
-            lanes.append(Lane(label: L("Session"), window: session, color: .teal))
+            lanes.append(Lane(metricID: "primary", label: L("Session"), window: session, color: .teal))
         }
         if let weekly, weekly.usedPercent > 0 || session == nil {
-            lanes.append(Lane(label: L("Weekly"), window: weekly, color: .indigo))
+            lanes.append(Lane(metricID: "secondary", label: L("Weekly"), window: weekly, color: .indigo))
         }
         if lanes.isEmpty, let monthly = Self.valid(monthly, now: now) {
-            lanes.append(Lane(label: L("Monthly"), window: monthly, color: .teal))
+            lanes.append(Lane(metricID: "monthly", label: L("Monthly"), window: monthly, color: .teal))
         }
         self.lanes = lanes
         self.title = lanes.first.map { UsageFormatter.percentString($0.remaining) } ?? "—"
@@ -66,17 +67,31 @@ struct CodexFocusCard: View {
     let recent: [Recent]
     let resetStyle: ResetTimeDisplayStyle
     let now: Date
+    var details: UsageMenuCardView.Model?
+    var costsSpanAccounts = false
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(ProviderDescriptorRegistry.descriptor(for: .codex).metadata.displayName)
-                    .font(.system(size: 17, weight: .semibold))
-                Spacer()
-                if !self.isError {
-                    Text(self.status).font(.subheadline).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    Text(ProviderDescriptorRegistry.descriptor(for: .codex).metadata.displayName)
+                        .font(.system(size: 17, weight: .semibold))
+                        .fixedSize()
+                    if let plan = self.details?.planText, !plan.isEmpty {
+                        Text(plan).font(.caption.weight(.semibold))
+                            .lineLimit(1).padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(.quaternary, in: Capsule())
+                    }
+                    Spacer(minLength: 0)
+                    if !self.isError {
+                        Text(self.status).font(.subheadline).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if let email = self.details?.email, !email.isEmpty {
+                    Text(email).font(.subheadline).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
                 }
             }
             if self.isError {
@@ -95,6 +110,12 @@ struct CodexFocusCard: View {
                         }
                     }
                 }
+            }
+            if let details {
+                CodexFocusDetails(
+                    model: details,
+                    displayedIDs: Set(self.usage.lanes.map(\.metricID)),
+                    costsSpanAccounts: self.costsSpanAccounts)
             }
             if !self.recent.isEmpty {
                 Divider()
@@ -152,6 +173,13 @@ struct CodexFocusCard: View {
             }
             if let reset = UsageFormatter.resetLine(for: lane.window, style: self.resetStyle, now: self.now) {
                 Text(reset).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                    .padding(.leading, 14)
+            }
+            if let metric = self.details?.metrics.first(where: { $0.id == lane.metricID }),
+               let pace = metric.linePresentation(title: metric.title).metaText
+            {
+                Text(pace).font(.footnote).monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 14)
             }
         }

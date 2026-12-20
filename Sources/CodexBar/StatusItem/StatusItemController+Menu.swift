@@ -677,7 +677,9 @@ extension StatusItemController {
                 context: context.openAIContext,
                 addedOpenAIWebItems: addedOpenAIWebItems)
             self.addUsageHistoryClusterIfNeeded(to: menu, context: context)
-            self.addUserPluginMenuCards(to: menu, width: context.menuWidth)
+            if !self.usesCodexFocus {
+                self.addUserPluginMenuCards(to: menu, width: context.menuWidth)
+            }
         }
     }
 

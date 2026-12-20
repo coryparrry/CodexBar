@@ -71,8 +71,60 @@ struct CodexFocusTests {
         #expect(CodexFocusUsage.recentWindow(self.snapshot(self.window(0), weekly), now: self.now) == weekly)
     }
 
-    @Test
-    func `render the focus card in both appearances`() throws {
+    private func details() -> UsageMenuCardView.Model {
+        let values = [2, 4, 3, 7, 2, 3, 6, 5, 3, 8, 5, 7, 10, 4, 6, 3, 5, 8, 4, 2, 5, 3, 4, 9, 5, 6, 4, 8, 2, 7]
+        let dashboard = InlineUsageDashboardModel(
+            accessibilityLabel: "Codex usage",
+            valueStyle: .currencyUSD,
+            kpis: [
+                .init(title: "Today", value: "$7.00", emphasis: true),
+                .init(title: "Last 30 days", value: "$150.00", emphasis: false),
+                .init(title: "Latest tokens", value: "1.24M", emphasis: false),
+                .init(title: "30-day tokens", value: "18.4M", emphasis: false),
+            ],
+            points: values.enumerated().map { day, value in
+                .init(id: String(day), label: String(day + 1), value: Double(value), accessibilityValue: String(value))
+            },
+            detailLines: ["Estimated from local Codex logs."],
+            barColor: .teal,
+            currencyCode: "USD",
+            chartTitle: "Daily spend · 30 days")
+        let metric = UsageMenuCardView.Model.Metric(
+            id: "primary",
+            title: "Session",
+            percent: 74,
+            percentStyle: .left,
+            resetText: nil,
+            detailText: nil,
+            detailLeftText: "Lasts until reset",
+            detailRightText: nil,
+            pacePercent: nil,
+            paceOnTop: true)
+        return UsageMenuCardView.Model(
+            provider: .codex,
+            providerName: "Codex",
+            email: "alex@example.com",
+            subtitleText: "Updated just now",
+            subtitleStyle: .info,
+            planText: "Pro",
+            metrics: [metric],
+            usageNotes: [],
+            openAIAPIUsage: nil,
+            inlineUsageDashboard: dashboard,
+            creditsText: "320 remaining",
+            creditsRemaining: 320,
+            creditsProgressPercent: nil,
+            creditsScaleText: nil,
+            creditsHintText: nil,
+            creditsHintCopyText: nil,
+            providerCost: nil,
+            tokenUsage: nil,
+            placeholder: nil,
+            progressColor: .teal)
+    }
+
+    @Test(arguments: [false, true])
+    func `render the focus card in both appearances`(expanded: Bool) throws {
         let snapshot = self.snapshot(self.window(26), self.window(58, minutes: 10080, reset: 240_000))
         let card = CodexFocusCard(
             usage: CodexFocusUsage(snapshot: snapshot, now: self.now),
@@ -80,7 +132,9 @@ struct CodexFocusTests {
             isError: false,
             recent: [],
             resetStyle: .countdown,
-            now: self.now)
+            now: self.now,
+            details: expanded ? self.details() : nil,
+            costsSpanAccounts: expanded)
         for scheme in [ColorScheme.light, .dark] {
             let renderer = ImageRenderer(content: card.frame(width: 336)
                 .background(scheme == .light ? Color(white: 0.96) : Color(white: 0.16))
@@ -88,10 +142,15 @@ struct CodexFocusTests {
             renderer.scale = 2
             let image = try #require(renderer.cgImage)
             #expect(image.width == 672)
-            #expect(image.height < 440)
+            if expanded {
+                #expect((500...960).contains(image.height))
+            } else {
+                #expect(image.height < 440)
+            }
             if let path = ProcessInfo.processInfo.environment["CODEXBAR_FOCUS_RENDER"] {
                 let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
-                try png.write(to: URL(fileURLWithPath: "\(path)-\(scheme).png"))
+                let variant = expanded ? "details" : "summary"
+                try png.write(to: URL(fileURLWithPath: "\(path)-\(variant)-\(scheme).png"))
             }
         }
     }

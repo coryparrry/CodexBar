@@ -52,7 +52,10 @@ extension StatusItemController {
             isError: model?.subtitleStyle == .error,
             recent: recent,
             resetStyle: self.settings.resetTimeDisplayStyle,
-            now: now)
+            now: now,
+            details: model,
+            costsSpanAccounts: model?.inlineUsageDashboard != nil &&
+                self.store.tokenCostIsAccountAgnostic(for: .codex))
         let width: CGFloat = 336
         self.performMenuMutationWithoutAnimation {
             defer { self.flushHostedMenuRowRendering(in: menu) }
@@ -63,6 +66,9 @@ extension StatusItemController {
                 id: "codexFocus",
                 width: width))
             menu.addItem(.separator())
+            if !source.isFleet {
+                self.addCodexFocusDetails(to: menu, width: width)
+            }
             let meta = MenuDescriptor.metaSection(
                 updateReady: self.updater.updateStatus.isUpdateReady,
                 availableUpdateVersion: self.updater.updateStatus.availableVersion,
@@ -73,5 +79,33 @@ extension StatusItemController {
             }
             self.addActionableSections([.init(entries: entries)], to: menu, width: width, provider: .codex)
         }
+    }
+
+    private func addCodexFocusDetails(to menu: NSMenu, width: CGFloat) {
+        let title = L("Details for %@", ProviderDescriptorRegistry.descriptor(for: .codex).metadata.displayName)
+        let submenu = NSMenu(title: title)
+        submenu.autoenablesItems = false
+        let display = self.codexAccountMenuDisplay(for: .codex)
+        if let display, display.showSwitcher {
+            self.addSwitcher(self.makeCodexAccountSwitcherView(display: display, menu: menu, width: width), to: menu)
+        }
+        var descriptor = self.makeMenuDescriptor(provider: .codex, includeContextualActions: true)
+        // The final app commands already live in the root menu.
+        _ = descriptor.sections.popLast()
+        let context = MenuUpdateContext(
+            provider: .codex,
+            currentProvider: .codex,
+            switcherSelection: .provider(.codex),
+            menuWidth: width,
+            codexAccountDisplay: display?.showAll == true ? display : nil,
+            tokenAccountDisplay: nil,
+            openAIContext: self.openAIWebContext(currentProvider: .codex, showAllAccounts: display?.showAll == true),
+            descriptor: descriptor)
+        self.addSwitcherScopedMenuContent(into: submenu, captureMenu: menu, context: context)
+        self.flushHostedMenuRowRendering(in: submenu)
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "chart.xyaxis.line", accessibilityDescription: nil)
+        item.submenu = submenu
+        menu.addItem(item)
     }
 }
