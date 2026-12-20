@@ -68,7 +68,9 @@ struct CodexFocusCard: View {
     let resetStyle: ResetTimeDisplayStyle
     let now: Date
     var details: UsageMenuCardView.Model?
-    var hasCostHistory = false
+    var plan: CodexFocusPlan?
+    var waitingForCosts = false
+    var scanningCosts = false
     var costsSpanAccounts = false
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
@@ -102,18 +104,25 @@ struct CodexFocusCard: View {
                 Text(self.status).font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if self.usage.lanes.isEmpty, !self.isError {
+            if self.usage.lanes.isEmpty, self.plan == nil, !self.isError {
                 Text(L("No data available")).foregroundStyle(.secondary)
             }
             if !self.usage.lanes.isEmpty {
                 self.allowance
+            } else if let pace = self.plan?.pace {
+                pace.padding(12).background(CodexFocusBackground())
             }
             if let details {
                 CodexFocusDetails(
                     model: details,
                     displayedIDs: Set(self.usage.lanes.map(\.metricID)),
-                    hasCostHistory: self.hasCostHistory,
+                    waitingForCosts: self.waitingForCosts,
+                    scanningCosts: self.scanningCosts,
                     costsSpanAccounts: self.costsSpanAccounts)
+            }
+            if let history = self.plan?.history {
+                Divider()
+                history
             }
             if !self.recent.isEmpty {
                 Divider()
@@ -139,14 +148,20 @@ struct CodexFocusCard: View {
 
     private var allowance: some View {
         let single = self.usage.lanes.count == 1
-        return HStack(spacing: 14) {
-            CodexAllowanceDial(usage: self.usage)
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(self.usage.lanes.indices, id: \.self) { index in
-                    self.legend(self.usage.lanes[index], index: index)
+        return VStack(spacing: 8) {
+            HStack(spacing: 14) {
+                CodexAllowanceDial(usage: self.usage)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(self.usage.lanes.indices, id: \.self) { index in
+                        self.legend(self.usage.lanes[index], index: index)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if let pace = self.plan?.pace {
+                Divider()
+                pace
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, single ? 10 : 14)
@@ -274,5 +289,40 @@ struct CodexFocusBackground: View {
                 .clipShape(shape)
             }
             .overlay(shape.strokeBorder(.primary.opacity(0.09), lineWidth: 0.75))
+    }
+}
+
+/// Both charts use the same local account selection. Remote cards never receive this content.
+@MainActor
+struct CodexFocusPlan {
+    let pace: QuotaBurndownChartMenuView?
+    let history: PlanUtilizationHistoryChartMenuView?
+
+    init?(
+        histories: [PlanUtilizationSeriesHistory],
+        snapshot: UsageSnapshot?,
+        now: Date,
+        paceTab: PlanUsageChartTab = .init(),
+        historyTab: PlanUsageChartTab = .init())
+    {
+        let pace = QuotaBurndownChartMenuView(
+            provider: .codex,
+            histories: histories,
+            snapshot: snapshot,
+            width: 0,
+            referenceDate: now,
+            tab: paceTab,
+            focus: true)
+        let history = PlanUtilizationHistoryChartMenuView(
+            provider: .codex,
+            histories: histories,
+            snapshot: snapshot,
+            width: 0,
+            referenceDate: now,
+            tab: historyTab,
+            focus: true)
+        guard pace.hasSeries || !history.visibleSeries.isEmpty else { return nil }
+        self.pace = pace.hasSeries ? pace : nil
+        self.history = history.visibleSeries.isEmpty ? nil : history
     }
 }

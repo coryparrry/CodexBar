@@ -4,7 +4,8 @@ import SwiftUI
 struct CodexFocusDetails: View {
     let model: UsageMenuCardView.Model
     let displayedIDs: Set<String>
-    let hasCostHistory: Bool
+    let waitingForCosts: Bool
+    let scanningCosts: Bool
     let costsSpanAccounts: Bool
 
     private var additionalMetrics: [UsageMenuCardView.Model.Metric] {
@@ -27,11 +28,16 @@ struct CodexFocusDetails: View {
         let hasDashboard = dashboard?.kpis.isEmpty == false
         if let dashboard, hasDashboard {
             self.activity(dashboard)
+        } else if self.waitingForCosts {
+            Label(
+                self.scanningCosts ? L("codex_workspaces_scanning_logs") : L("No cost history data."),
+                systemImage: "chart.xyaxis.line")
+                .font(.subheadline).foregroundStyle(.secondary)
         } else if !self.model.supplementalUsageNotes.isEmpty {
             self.notes(self.model.supplementalUsageNotes)
         }
         let fallback = StatusItemController.costMenuVisibleDetailLines(
-            provider: .codex, tokenUsage: self.model.tokenUsage, hasSubmenu: self.hasCostHistory)
+            provider: .codex, tokenUsage: self.model.tokenUsage, hasSubmenu: false)
         if !hasDashboard, !fallback.isEmpty {
             VStack(alignment: .leading, spacing: 5) {
                 Text(self.costsSpanAccounts ? L("This Mac") : L("Cost")).font(.headline)

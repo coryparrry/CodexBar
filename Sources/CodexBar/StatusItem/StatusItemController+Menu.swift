@@ -619,12 +619,11 @@ extension StatusItemController {
         return false
     }
 
-    func addOpenAIWebItemsIfNeeded(
+    private func addOpenAIWebItemsIfNeeded(
         to menu: NSMenu,
         currentProvider: UsageProvider,
         context: OpenAIWebContext,
-        addedOpenAIWebItems: Bool,
-        appendSeparator: Bool = true)
+        addedOpenAIWebItems: Bool)
     {
         guard context.hasOpenAIWebMenuItems else { return }
         if !addedOpenAIWebItems {
@@ -642,7 +641,7 @@ extension StatusItemController {
                 self.addCostHistorySubmenu(to: menu, provider: currentProvider)
             }
         }
-        if appendSeparator, menu.items.last?.isSeparatorItem != true {
+        if menu.items.last?.isSeparatorItem != true {
             menu.addItem(.separator())
         }
     }
@@ -1004,6 +1003,8 @@ extension StatusItemController {
             }
             if plan.refreshTokenCost {
                 self.store.scheduleForcedTokenRefresh()
+            } else if self.usesCodexFocus, !self.menuBarUsageSource(for: .codex).isFleet {
+                self.store.scheduleMissingCodexCosts()
             }
             let retryInstanceIDs = plan.providers
             let retryProviders = retryInstanceIDs.compactMap(\.firstPartyProvider)

@@ -1,5 +1,6 @@
 import AppKit
 import CodexBarCore
+import SwiftUI
 
 extension StatusItemController {
     var usesCodexFocus: Bool {
@@ -47,6 +48,15 @@ extension StatusItemController {
                 return CodexFocusCard.Recent(id: provider, window: window)
             }
         let web = source.isFleet ? nil : self.openAIWebContext(currentProvider: .codex, showAllAccounts: false)
+        let plan = source.isFleet ? nil : self.codexInlinePlan(now: now)
+        let costEnabled = !source.isFleet && self.settings.isCostUsageEffectivelyEnabled(for: .codex)
+        // Web history is attached only when the live dashboard passed the account check.
+        let dashboard = web?.hasUsageBreakdown == true || web?.hasCreditsHistory == true
+            ? self.store.openAIDashboard : nil
+        let usageDays = web?.hasUsageBreakdown == true
+            ? OpenAIDashboardDailyBreakdown.removingSkillUsageServices(from: dashboard?.usageBreakdown ?? [])
+            : []
+        let creditDays = web?.hasCreditsHistory == true ? dashboard?.dailyBreakdown ?? [] : []
         let card = CodexFocusCard(
             usage: usage,
             status: status,
@@ -55,7 +65,9 @@ extension StatusItemController {
             resetStyle: self.settings.resetTimeDisplayStyle,
             now: now,
             details: model,
-            hasCostHistory: web?.hasCostHistory == true,
+            plan: plan,
+            waitingForCosts: costEnabled && self.store.tokenSnapshot(for: .codex) == nil,
+            scanningCosts: costEnabled && self.store.tokenCostRefreshIsActive(for: .codex),
             costsSpanAccounts: model != nil &&
                 self.store.tokenCostIsAccountAgnostic(for: .codex))
         let width: CGFloat = 336
@@ -64,9 +76,18 @@ extension StatusItemController {
             self.lastMergedMenuContentSelection = nil
             menu.removeAllItems()
             menu.addItem(self.makeMenuCardItem(
-                card,
+                VStack(alignment: .leading, spacing: 0) {
+                    card
+                    if !usageDays.isEmpty {
+                        CodexFocusWebSummary(title: L("Usage breakdown"), days: usageDays, now: now)
+                    }
+                    if !creditDays.isEmpty, creditDays != usageDays {
+                        CodexFocusWebSummary(title: L("Credits history"), days: creditDays, now: now)
+                    }
+                },
                 id: "codexFocus",
-                width: width))
+                width: width,
+                containsInteractiveControls: plan != nil || model?.inlineUsageDashboard != nil))
             menu.addItem(.separator())
             if let web {
                 self.addCodexFocusControls(
@@ -93,6 +114,19 @@ extension StatusItemController {
         }
     }
 
+    private func codexInlinePlan(now: Date) -> CodexFocusPlan? {
+        guard !self.store.shouldHidePlanUtilizationMenuItem(for: .codex) else { return nil }
+        let (selection, snapshot) = self.usageHistorySource(for: .codex)
+        guard !selection.histories.isEmpty else { return nil }
+        let tabs = self.settings.planUsageChartTabs(for: .codex)
+        return CodexFocusPlan(
+            histories: selection.histories,
+            snapshot: snapshot,
+            now: now,
+            paceTab: tabs.burndown,
+            historyTab: tabs.utilization)
+    }
+
     private func addCodexFocusControls(
         to menu: NSMenu,
         width: CGFloat,
@@ -108,22 +142,6 @@ extension StatusItemController {
             menu.addItem(self.makeBuyCreditsItem())
         }
         self.addStorageMenuCardSection(to: menu, provider: .codex, width: width)
-        let start = menu.numberOfItems
-        if !self.store.planUtilizationHistorySelection(for: .codex).histories.isEmpty {
-            self.addUsageHistoryMenuItemIfNeeded(to: menu, provider: .codex, width: width)
-        }
-        self.addOpenAIWebItemsIfNeeded(
-            to: menu,
-            currentProvider: .codex,
-            context: web,
-            addedOpenAIWebItems: false,
-            appendSeparator: false)
-        for item in menu.items.dropFirst(start) where item.hasSubmenu {
-            let plan = item.representedObject as? String == "usageHistorySubmenu"
-            item.image = NSImage(
-                systemSymbolName: plan ? "gauge.with.dots.needle.50percent" : "chart.xyaxis.line",
-                accessibilityDescription: nil)
-        }
         let descriptor = self.makeMenuDescriptor(provider: .codex, includeContextualActions: true)
         let actions = descriptor.codexFocusActions(
             needsAccount: model == nil || model?.subtitleStyle == .error || self.store.snapshot(for: .codex) == nil,
@@ -166,6 +184,27 @@ extension MenuDescriptor.MenuAction {
         case .statusPage: "waveform.path.ecg"
         case .addCodexAccount: "person.badge.plus"
         default: nil
+        }
+    }
+}
+
+private struct CodexFocusWebSummary: View {
+    let title: String
+    let days: [OpenAIDashboardDailyBreakdown]
+    let now: Date
+
+    var body: some View {
+        let summary = OpenAIDashboardDailyBreakdown.recentUsageSummary(from: self.days, now: self.now)
+        if let total = summary.totalCredits {
+            HStack {
+                Text(self.title).fontWeight(.medium)
+                Spacer()
+                Text(L("Total (30d): %@ credits", UsageFormatter.creditsNumberString(from: total)))
+                    .monospacedDigit().foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
         }
     }
 }

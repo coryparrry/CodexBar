@@ -113,11 +113,11 @@ struct CodexFocusTests {
         let zero = CodexSpendTrend.Point(id: "zero", label: "", value: 0, accessibilityValue: "")
         #expect(CodexSpendTrend.plotDays([gap, zero, active]) == [zero, active])
         #expect(CodexSpendTrend.plotDays([gap]).isEmpty)
-        #expect(CodexSpendTrend.plotDays([gap, active]).isEmpty)
+        #expect(CodexSpendTrend.plotDays([gap, active]) == [active])
         #expect(CodexSpendTrend.runIDs([active, active, points[4], active]) == [0, 0, 1, 1])
     }
 
-    private func details(weekly: Bool) -> UsageMenuCardView.Model {
+    private func details(weekly: Bool, costs: Bool = true) -> UsageMenuCardView.Model {
         let values = [2, 4, 3, 7, 2, 3, 6, 5, 3, 8, 5, 7, 10, 4, 6, 3, 5, 8, 4, 2, 5, 3, 4, 9, 5, 6, 4, 8, 2, 7]
         let dashboard = InlineUsageDashboardModel(
             accessibilityLabel: "Codex usage",
@@ -169,7 +169,7 @@ struct CodexFocusTests {
             metrics: [metric],
             usageNotes: [],
             openAIAPIUsage: nil,
-            inlineUsageDashboard: dashboard,
+            inlineUsageDashboard: costs ? dashboard : nil,
             creditsText: weekly ? "0 left" : "320 remaining",
             creditsRemaining: weekly ? 0 : 320,
             creditsProgressPercent: nil,
@@ -243,23 +243,31 @@ struct CodexFocusTests {
                 resetsAt: reset))
         }
         let history = PlanUtilizationSeriesHistory(name: .weekly, windowMinutes: 10080, entries: entries)
-        let upper = QuotaBurndownChartMenuView(
-            provider: .codex, histories: [history], width: 336, referenceDate: self.now, focus: true)
-        #expect(upper.hasSeries)
-        let plan = VStack(spacing: 0) {
-            upper
-            Divider().padding(.horizontal, 16)
-            PlanUtilizationHistoryChartMenuView(
-                provider: .codex, histories: [history], width: 336, referenceDate: self.now, focus: true)
-        }
+        let snapshot = self.snapshot(self.window(64, minutes: 10080, reset: 172_800))
+        let plan = try #require(CodexFocusPlan(histories: [history], snapshot: snapshot, now: self.now))
+        #expect(plan.pace != nil)
+        #expect(plan.history != nil)
+        let card = CodexFocusCard(
+            usage: CodexFocusUsage(snapshot: snapshot, now: self.now),
+            status: "Updated just now",
+            isError: false,
+            recent: [],
+            resetStyle: .countdown,
+            now: self.now,
+            details: self.details(weekly: true, costs: pastWeeks != 0),
+            plan: plan,
+            waitingForCosts: pastWeeks == 0,
+            scanningCosts: pastWeeks == 0,
+            costsSpanAccounts: true)
         for scheme in [ColorScheme.light, .dark] {
-            let renderer = ImageRenderer(content: plan.frame(width: 336)
+            let renderer = ImageRenderer(content: card.frame(width: 336)
                 .background(scheme == .light ? Color(white: 0.96) : Color(white: 0.16))
                 .environment(\.colorScheme, scheme))
             renderer.scale = 2
             let image = try #require(renderer.cgImage)
             #expect(image.width == 672)
-            #expect((540...1040).contains(image.height))
+            let expected = pastWeeks == 0 ? 710...1010 : 1060...1320
+            #expect(expected.contains(image.height))
             if let path = ProcessInfo.processInfo.environment["CODEXBAR_FOCUS_RENDER"] {
                 let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
                 try png.write(to: URL(fileURLWithPath: "\(path)-plan-\(pastWeeks)-\(scheme).png"))

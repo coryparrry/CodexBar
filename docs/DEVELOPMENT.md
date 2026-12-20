@@ -41,26 +41,33 @@ currency, history period and coverage notes. Totals shared across accounts carry
 The Codex rows in `Menu/InlineUsageDashboardContent.swift` pair cost and token totals by period.
 `Menu/CodexSpendTrend.swift` plots the last seven days when any of them have spending, otherwise
 it keeps the full period. Fit the graph to the recorded interval, trimming only unknown leading days.
-Keep measured zeros, recent gaps and the original period labels. Hide the plot until two days are recorded.
+Keep measured zeros, recent gaps and the original period labels. Show a lone reading as a point.
 Check sparse history for gaps, hover values and a readable scale in both appearances.
 Use today’s session tokens even when the latest active day was earlier. Keep lower bounds visible
 and preserve the full history notes on hover. Hide zero balances unless they carry a warning or reset detail.
 Show Buy Credits only for eligible accounts with a balance or an exhausted allowance. The main card
 includes pacing, quota notes and the previous active window when available. When daily history
 is missing, keep available cost totals readable inline. The focus controller places the account
-switcher, dashboard, eligible credit purchases and individual history charts directly on the
+switcher, dashboard and eligible credit purchases directly on the
 main menu. It shows one account at a time, even with stacked cards selected in the full layout.
 Fleet-only snapshots must never inherit this Mac’s account or spending data.
 
-The Codex focus Plan Usage submenu reuses the recorded series and saved tabs. In
-`Menu/QuotaBurndownChartMenuView.swift`, compare measured remaining allowance with the dashed pace
-line. In `Menu/PlanUtilizationHistoryChartMenuView.swift`, show up to four reset windows as dated
-rows. Longer histories fill the available width and retain hover inspection. Keep the full menu
-and other providers on their existing layouts. Include the focus mode in the submenu cache key.
+The Codex focus menu keeps the plan curve, spending trend and reset history together.
+`Menu/QuotaBurndownChartMenuView.swift` draws measured remaining allowance and a dashed pace
+line beneath the dial, even while spending is loading. `Menu/PlanUtilizationHistoryChartMenuView.swift`
+uses dated rows for one or two windows and compact bars with hover details for longer histories.
+Saved plan selectors stay inline. The full menu and other providers keep their existing navigation.
+
+With cost tracking enabled, Focus shows the local account's cost summary inline regardless of the
+full menu's submenu preference. Click the spending heading to switch between recent days and the
+configured reporting period. When there is no cost snapshot, the delayed menu-open work asks
+`UsageStore+TokenRefreshSequence.swift` for a non-forced Codex scan. Keep this independent of quota
+freshness. Respect disabled tracking, Fleet isolation, in-flight scans and existing refresh throttles.
+Never substitute cost data from a different account or invent prices for missing days.
 
 The render tests below cover light and dark appearances, including one, four and fifteen windows.
 Check weekly-only height, long window titles, previous-window labels, cost fallback, incident actions
-and account setup. Verify native chart navigation and account switching separately in a running app.
+and account setup. Verify range selection, chart hover and account switching separately in a running app.
 
 Turn off **Settings → Menu Bar → Codex focus** to restore the saved full layout and provider controls.
 

@@ -273,7 +273,6 @@ extension StatusItemController {
         let (selection, snapshot) = self.usageHistorySource(for: provider)
         return [
             "\(self.store.planUtilizationHistoryRevision)",
-            provider == .codex && self.usesCodexFocus ? "focus" : "standard",
             "\(Int(Date().timeIntervalSince1970 / 60))",
             selection.cacheIdentity,
             snapshot == nil ? "0" : "1",

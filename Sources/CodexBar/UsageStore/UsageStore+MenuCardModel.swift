@@ -114,6 +114,9 @@ extension UsageStore {
         let throughputScope: ProviderModelRateLimitScope? = isLive
             ? self.settings.modelRateLimitScope(for: provider)
             : account?.tokenAccountID.map { .tokenAccount($0) }
+        // Focus has no cost submenu. Keep summary-only snapshots readable there too.
+        let focusCosts = isLive && !isSettings && provider == .codex && self.settings.codexFocusMenu &&
+            self.settings.isCostUsageEffectivelyEnabled(for: provider)
         return UsageMenuCardView.Model.Input(
             provider: provider,
             throughputPresentation: snapshot?.throughput.flatMap {
@@ -157,8 +160,8 @@ extension UsageStore {
             tokenCostIsRefreshing: !isSettings && self.tokenCostRefreshIsActive(for: provider),
             codexLocalSessionCostLedgerEnabled: self.settings.codexLocalSessionCostLedgerEnabled,
             // Settings exposes available costs regardless of the menu's display style.
-            costSummaryInlineEnabled: isSettings || self.settings.costSummaryShowsInline(for: provider),
-            tokenCostMenuSectionEnabled: isSettings
+            costSummaryInlineEnabled: isSettings || focusCosts || self.settings.costSummaryShowsInline(for: provider),
+            tokenCostMenuSectionEnabled: isSettings || focusCosts
                 ? self.settings.isCostUsageEffectivelyEnabled(for: provider)
                 : descriptor.tokenCost.showsCostMenuSection && self.settings.costSummaryShowsSubmenu(for: provider),
             costComparisonPeriodsEnabled: !isSettings && self.settings.costComparisonPeriodsEnabled,

@@ -189,8 +189,8 @@ struct PlanUtilizationHistoryChartMenuView: View {
                     .frame(height: Layout.detailHeight, alignment: .leading)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, self.focus ? 0 : 16)
+        .padding(.vertical, self.focus ? 0 : 10)
         .frame(minWidth: self.width, maxWidth: .infinity, alignment: .topLeading)
         .codexBarLocalized()
     }
@@ -659,7 +659,7 @@ struct PlanUtilizationHistoryChartMenuView: View {
     private func focusHistory(_ model: Model, title: String) -> some View {
         let point = model.points.first { $0.id == self.selectedPointID } ?? model.points.last
         let gradient = LinearGradient(colors: [.cyan, .indigo], startPoint: .top, endPoint: .bottom)
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Label(title, systemImage: "chart.bar.fill").font(.headline)
                 Spacer()
@@ -669,7 +669,7 @@ struct PlanUtilizationHistoryChartMenuView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if model.points.count <= 4 {
+            if model.points.count <= 2 {
                 ForEach(model.points.reversed()) { sample in
                     VStack(alignment: .leading, spacing: 5) {
                         Text(Self.detailLine(point: sample)).font(.subheadline).monospacedDigit()
@@ -695,7 +695,7 @@ struct PlanUtilizationHistoryChartMenuView: View {
                             .overlay(alignment: .bottom) {
                                 if sample.isObserved {
                                     Capsule().fill(gradient)
-                                        .frame(height: min(100, max(0, sample.usedPercent)))
+                                        .frame(height: 0.48 * min(100, max(0, sample.usedPercent)))
                                 }
                             }
                             .opacity(self.selectedPointID == nil || self.selectedPointID == sample.id ? 1 : 0.48)
@@ -708,7 +708,7 @@ struct PlanUtilizationHistoryChartMenuView: View {
                             .accessibilityLabel(Self.detailLine(point: sample))
                     }
                 }
-                .frame(height: 100)
+                .frame(height: 48)
                 .onHover { inside in
                     if !inside { self.selectedPointID = nil }
                 }

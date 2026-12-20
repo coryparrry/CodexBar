@@ -7,6 +7,7 @@ struct CodexSpendTrend: View {
     let dashboard: InlineUsageDashboardModel
     let costsSpanAccounts: Bool
     @State private var selection: String?
+    @State private var expanded = false
 
     static func visibleDays(_ points: [Point]) -> [Point] {
         let recent = points.suffix(7)
@@ -16,7 +17,6 @@ struct CodexSpendTrend: View {
     /// Keep recent gaps on the right so an old measurement cannot look like today's spending.
     static func plotDays(_ days: [Point]) -> [Point] {
         let recorded = days.drop { $0.value == nil }
-        guard recorded.dropFirst().contains(where: { $0.value != nil }) else { return [] }
         return Array(recorded)
     }
 
@@ -29,7 +29,9 @@ struct CodexSpendTrend: View {
     }
 
     var body: some View {
-        let days = self.dashboard.currencyCode == nil ? self.dashboard.points : Self.visibleDays(self.dashboard.points)
+        let recent = self.dashboard.currencyCode == nil ? self.dashboard.points : Self
+            .visibleDays(self.dashboard.points)
+        let days = self.expanded ? self.dashboard.points : recent
         let plotted = Self.plotDays(days)
         let selected = plotted.first { $0.id == self.selection }
         let title = days.count < self.dashboard.points.count
@@ -40,7 +42,19 @@ struct CodexSpendTrend: View {
                 if let summary = selected?.hoverSummary {
                     Text(summary).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
                 } else {
-                    Text(title).fontWeight(.semibold)
+                    if recent.count < self.dashboard.points.count {
+                        Button {
+                            self.expanded.toggle()
+                            self.selection = nil
+                        } label: {
+                            Label(title, systemImage: "arrow.left.arrow.right")
+                                .fontWeight(.semibold)
+                        }
+                        .buttonStyle(.plain)
+                        .help(self.expanded ? L("7d") : self.dashboard.chartTitle ?? self.dashboard.accessibilityLabel)
+                    } else {
+                        Text(title).fontWeight(.semibold)
+                    }
                     Spacer(minLength: 4)
                     if self.costsSpanAccounts {
                         Label(L("This Mac"), systemImage: "desktopcomputer")
@@ -49,11 +63,11 @@ struct CodexSpendTrend: View {
                 }
             }
             .frame(minHeight: 17)
-            if let peak = plotted.compactMap(\.value).max(), peak > 0 {
+            if let peak = plotted.compactMap(\.value).max() {
                 HStack(alignment: .top, spacing: 6) {
                     self.plot(plotted)
-                        .chartYScale(domain: 0...peak)
-                    if let currency = self.dashboard.currencyCode {
+                        .chartYScale(domain: 0...(peak > 0 ? peak : 1))
+                    if peak > 0, let currency = self.dashboard.currencyCode {
                         Text(UsageFormatter.compactCurrencyString(peak, currencyCode: currency))
                             .font(.caption2).foregroundStyle(.secondary)
                     }
@@ -91,7 +105,9 @@ struct CodexSpendTrend: View {
                 }
             }
         }
-        .chartXScale(domain: 0...Double(max(1, days.count - 1)), range: .plotDimension(padding: 4))
+        .chartXScale(
+            domain: days.count == 1 ? -0.5...0.5 : 0...Double(days.count - 1),
+            range: .plotDimension(padding: 4))
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartOverlay { proxy in
