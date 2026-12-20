@@ -7,6 +7,22 @@ read_when:
 
 # Refresh loop
 
+## Codex Focus menu
+
+The goal is to show the last known usage on the first frame and replace it as fresh data arrives.
+
+- `StatusItemController+MenuTracking` coalesces closed-menu changes into one delayed preparation,
+  even during an active refresh. AppKit layout stays on the main actor. Opening cancels pending preparation.
+- `StatusItemController+CodexFocus` records the card's owner, display policy and earliest quota deadline
+  on `StatusItemMenu`. Data-only changes can reuse the card while the open menu updates. Missing content,
+  structural changes, changed account or privacy state, expired windows and fleet data require a fresh render.
+  The cold path can still pay layout cost. This adds no on-disk account cache.
+- `StatusItemController+Menu` waits 150 ms before checking for due usage in the still-open menu.
+  Fixed, adaptive and power-adjusted intervals govern age-based refresh. Manual mode skips this age check.
+  Existing missing-data retries and refresh-all settings still apply. Dashboard work waits until dismissal.
+- Verify with `StatusMenuFocusOpenTests.swift` using a real hosted card and stubbed provider updates.
+  Check item reuse, in-place replacement, quota expiry, privacy, account changes and refresh cadence.
+
 ## Cadence
 - `RefreshFrequency`: Manual, 1m, 2m, 5m, 15m, 30m, Adaptive (fresh-install default), and
   Adaptive (agent-aware).

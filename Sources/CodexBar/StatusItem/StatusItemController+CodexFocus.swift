@@ -2,6 +2,24 @@ import AppKit
 import CodexBarCore
 import SwiftUI
 
+/// A rendered menu belongs to a specific account and display policy. Keep only the
+/// reuse conditions here. The actual usage stays in the already hosted card.
+struct PreparedCodexFocus {
+    let renderedAt: Date
+    let expiresAt: Date?
+    let updatedAt: Date?
+    let source: CodexActiveSource
+    let owner: CodexAccountScopedRefreshGuard?
+    let configRevision: UInt64
+    let hidesPersonalInfo: Bool
+    let dashboardAuthorized: Bool
+    let recentUpdates: [UsageProvider: Date]
+
+    func isCurrent(at date: Date) -> Bool {
+        self.renderedAt <= date && (self.expiresAt.map { date < $0 } ?? true)
+    }
+}
+
 extension StatusItemController {
     var usesCodexFocus: Bool {
         self.settings.codexFocusMenu && self.store.enabledFirstPartyProvidersForDisplay().contains(.codex)
@@ -39,12 +57,19 @@ extension StatusItemController {
         let model = source.isFleet ? nil : self.menuCardModel(for: .codex)
         let status = self.menuBarFleetSourceDescription(for: .codex)
             ?? model?.subtitleText ?? L("Not fetched yet")
+        var deadlines = usage.lanes.compactMap(\.window.resetsAt)
+        var recentUpdates: [UsageProvider: Date] = [:]
         let recent = self.store.enabledFirstPartyProvidersForDisplay()
             .compactMap { provider -> CodexFocusCard.Recent? in
                 guard provider != .codex,
                       let snapshot = self.store.menuBarSnapshot(for: provider.instanceID),
                       let window = CodexFocusUsage.recentWindow(snapshot, now: now)
                 else { return nil }
+                recentUpdates[provider] = snapshot.updatedAt
+                if let reset = window.resetsAt { deadlines.append(reset) }
+                if let minutes = window.windowMinutes {
+                    deadlines.append(snapshot.updatedAt.addingTimeInterval(Double(minutes) * 60))
+                }
                 return CodexFocusCard.Recent(id: provider, window: window)
             }
         let web = source.isFleet ? nil : self.openAIWebContext(currentProvider: .codex, showAllAccounts: false)
@@ -70,6 +95,16 @@ extension StatusItemController {
             scanningCosts: costEnabled && self.store.tokenCostRefreshIsActive(for: .codex),
             costsSpanAccounts: model != nil &&
                 self.store.tokenCostIsAccountAgnostic(for: .codex))
+        (menu as? StatusItemMenu)?.preparedFocus = source.isFleet ? nil : PreparedCodexFocus(
+            renderedAt: now,
+            expiresAt: deadlines.min(),
+            updatedAt: source.snapshot?.updatedAt,
+            source: self.settings.codexActiveSource,
+            owner: self.store.lastCodexUsagePublicationGuard,
+            configRevision: self.settings.providerConfigRevision(for: .codex),
+            hidesPersonalInfo: self.settings.hidePersonalInfo,
+            dashboardAuthorized: self.store.openAIDashboardAttachmentAuthorized,
+            recentUpdates: recentUpdates)
         let width: CGFloat = 336
         self.performMenuMutationWithoutAnimation {
             defer { self.flushHostedMenuRowRendering(in: menu) }

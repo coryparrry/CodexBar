@@ -98,7 +98,10 @@ extension StatusItemController {
         }
 
         var provider: UsageProvider?
-        if self.shouldMergeIcons {
+        if self.usesCodexFocus {
+            self.lastMenuProvider = .codex
+            provider = .codex
+        } else if self.shouldMergeIcons {
             let enabledProviders = self.store.enabledFirstPartyProvidersForDisplay()
             let selection = self.resolvedMergedMenuSelection(enabledProviders: enabledProviders)
             if Self.isUserPluginSelection(selection), let pluginID = selection?.instanceID {
@@ -140,7 +143,11 @@ extension StatusItemController {
             // Only re-anchor when the opened menu actually shows current data. During an in-flight provider
             // refresh `refreshMenuForOpenIfNeeded` can preserve stale content; resyncing the baseline to
             // live store data in that case would mask the refresh-completion update (#1351).
-            if menuTrackingWasIdle, !self.menuNeedsRefresh(menu) {
+            if menuTrackingWasIdle, self.usesCodexFocus {
+                // Focus observes every store publication while open. Reuse the rendered baseline
+                // instead of serializing the full spending history again on the click path.
+                self.lastMenuAdjunctReadinessSignature = self.menuReadinessSignatures[ObjectIdentifier(menu)] ?? ""
+            } else if menuTrackingWasIdle, !self.menuNeedsRefresh(menu) {
                 self.resyncMenuAdjunctReadinessBaselineForRootOpen(
                     menu,
                     provider: provider,
@@ -960,8 +967,8 @@ extension StatusItemController {
     }
 
     private func scheduleOpenMenuRefresh(for menu: NSMenu) {
-        // Queue refresh work only when visible menu data is missing or stale. Here "stale" means the last
-        // provider fetch failed and needs a retry; periodic freshness is handled by the refresh timer.
+        // Queue refresh work only when visible menu data is missing or stale. Focus also refreshes
+        // a saved snapshot once due under the current fixed, adaptive or low-power cadence.
         // AppKit menu tracking is modal, so starting provider refreshes while it is active can make the menu
         // feel frozen and can block keyboard focus from returning.
         // Exception: when `refreshAllProvidersOnMenuOpen` is enabled, every enabled provider is refreshed on
@@ -979,7 +986,9 @@ extension StatusItemController {
         self.menuRefreshTasks[key]?.cancel()
         self.menuRefreshTasks[key] = Task { @MainActor [weak self, weak menu] in
             guard let self, let menu else { return }
-            try? await Task.sleep(for: Self.menuOpenRefreshDelay)
+            let normalDelay = Self.menuOpenRefreshDelay
+            let delay = self.usesCodexFocus ? min(normalDelay, .milliseconds(150)) : normalDelay
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled, self.isMenuRefreshEnabled else { return }
             #if DEBUG
             self.onDelayedMenuRefreshAttemptForTesting?()
@@ -989,12 +998,20 @@ extension StatusItemController {
             let enabledProviders = self.store.enabledProvidersForBackgroundWork()
             let visibleProviders = self.renderedProviders(for: menu)
             let visibleInstanceIDs = visibleProviders.map(\.instanceID)
+            var stale = Set(visibleProviders.filter { self.store.isStale(provider: $0) }.map(\.instanceID))
+            if self.usesCodexFocus, !self.menuBarUsageSource(for: .codex).isFleet,
+               let interval = self.store.normalRefreshIntervalForHeuristics(),
+               let snapshot = self.store.menuBarSnapshot(for: .codex),
+               Date().timeIntervalSince(snapshot.updatedAt) >= interval
+            {
+                stale.insert(.codex)
+            }
             let plan = MenuOpenRefreshPlan.resolve(.init(
                 refreshAllOnOpen: refreshAllOnOpen,
                 enabledProviders: enabledProviders,
                 visibleProviders: visibleInstanceIDs,
                 refreshingProviders: self.store.refreshingProviders,
-                staleProviders: Set(visibleProviders.filter { self.store.isStale(provider: $0) }.map(\.instanceID)),
+                staleProviders: stale,
                 missingProviders: Set(visibleProviders
                     .filter { !self.store.hasSatisfiedUsageFetch(for: $0) }
                     .map(\.instanceID))))
@@ -1061,6 +1078,7 @@ extension StatusItemController {
     }
 
     func renderedProviders(for menu: NSMenu) -> [UsageProvider] {
+        if self.usesCodexFocus { return [.codex] }
         let enabledProviders = self.store.enabledFirstPartyProvidersForDisplay()
         guard !enabledProviders.isEmpty else { return [] }
         let includesOverview = self.includesOverviewTab(enabledProviders: enabledProviders)
