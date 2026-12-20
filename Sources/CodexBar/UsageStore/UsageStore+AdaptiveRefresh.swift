@@ -101,24 +101,46 @@ extension UsageStore {
         }
     }
 
+    /// Keep active coding on a start-to-start cadence. Skip missed ticks instead of overlapping requests.
+    nonisolated static func adaptiveSleep(
+        decision: AdaptiveRefreshPolicy.Decision,
+        interval: Duration,
+        previousStart: ContinuousClock.Instant?,
+        now: ContinuousClock.Instant) -> Duration
+    {
+        guard decision.reason == .codingActivity, interval == decision.delay, let previousStart else {
+            return interval
+        }
+        return self.nextFixedTimerScheduledAt(
+            previousScheduledAt: previousStart, completedAt: now, interval: interval) - now
+    }
+
     /// Computes this tick's adaptive sleep duration (and logs the decision) while briefly holding a
     /// strong reference to `store`; returns nil once the store has deallocated, ending the loop.
     /// Kept as a separate call so the strong reference doesn't extend into the caller's `Task.sleep`.
-    static func nextAdaptiveTimerSleepDuration(for store: UsageStore?) async -> Duration? {
+    static func nextAdaptiveTimerSleepDuration(
+        for store: UsageStore?,
+        previousStart: ContinuousClock.Instant? = nil) async -> Duration?
+    {
         guard let store else { return nil }
         let now = Date()
         let (decision, effectiveDelay) = store.adaptiveSchedule(at: now)
         #if DEBUG
         store.adaptiveRefreshComputedIntervalForTesting = effectiveDelay
         #endif
-        store.adaptiveRefreshScheduledAt = now.addingTimeInterval(effectiveDelay)
+        let sleep = Self.adaptiveSleep(
+            decision: decision,
+            interval: .seconds(effectiveDelay),
+            previousStart: previousStart,
+            now: .now)
+        store.adaptiveRefreshScheduledAt = now.addingTimeInterval(sleep / .seconds(1))
         // Reason and delay only; never provider/account/email/path/credential/response data.
         store.adaptiveRefreshLogger.debug(
             "reason=\(decision.reason.rawValue) delay=\(decision.delay.components.seconds)s")
         #if DEBUG
         if let override = store.refreshTimerSleepOverrideForTesting { return override }
         #endif
-        return .seconds(effectiveDelay)
+        return sleep
     }
 
     /// The refresh interval scheduling *heuristics* (reset-boundary refresh, OpenAI web staleness,

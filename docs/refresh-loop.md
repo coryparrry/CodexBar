@@ -59,13 +59,13 @@ The goal is to show the last known usage on the first frame and replace it as fr
   | Condition | Delay | Reason |
   |---|---:|---|
   | Low Power Mode enabled, or thermal state `.serious`/`.critical` | 30 min | `constrained` |
+  | Local Codex or Claude transcript activity observed less than 5 min ago | 1 min | `codingActivity` |
   | Menu opened at most 5 min ago (including future/clock-adjusted timestamps) | 2 min | `recentInteraction` |
   | Menu opened more than 5 min and at most 1 h ago | 5 min | `warm` |
-  | Local Codex or Claude transcript activity observed less than 5 min ago, when the menu rule would be slower | 5 min | `codingActivity` |
   | Menu opened 1–4 h ago | 15 min | `idle` |
   | No recorded menu open, or opened 4+ h ago | 30 min | `longIdle` |
 
-- Every decision falls in the 2–30 min range by construction. Deliberately excludes quota, latency, error,
+- Every decision falls in the 1–30 min range by construction. Deliberately excludes quota, latency, error,
   account, and time-of-day signals.
 - `UsageStore` tracks `lastMenuOpenAt` and `lastCodingActivityAt` in memory only (never persisted; both reset on
   launch). A menu open can bring either adaptive mode forward. A newer local activity observation can affect only
@@ -92,7 +92,7 @@ The goal is to show the last known usage on the first frame and replace it as fr
   Tailscale discovery and SSH remain behind the Agent Sessions setting. The activity timestamp is not persisted, logged, or uploaded, and it is
   cleared when consent is revoked.
 - Process recognition remains an identity-enrichment boundary, not a prerequisite for the rollout-mtime activity
-  signal. Sync or restore tools updating rollout mtimes can also select the five-minute cadence. Plain Adaptive
+  signal. Sync or restore tools updating rollout mtimes can also select the one-minute cadence. Plain Adaptive
   does not use this signal, and remote discovery is unchanged.
 - ChatGPT's Codex `app-server` can authorize the existing session metadata path at exactly
   `/Applications/ChatGPT.app/Contents/Resources/codex` or
@@ -105,7 +105,10 @@ The goal is to show the last known usage on the first frame and replace it as fr
   remain unchanged. Updates trigger a new assessment; missing metadata and failed assessments are never cached.
   A matching process name or command line alone is insufficient. Home-directory installations, temporary paths,
   and similarly named bundles do not qualify for this app-server gate. Recent rollout modification times determine
-  coding activity; the app-server's presence alone never keeps the 5-minute cadence active.
+  coding activity; the app-server's presence alone never keeps the one-minute cadence active.
+- During active coding, `UsageStore+AdaptiveRefresh` counts fetch time toward the 60 seconds between
+  starts and skips missed ticks. At five minutes without new activity, the next decision uses the normal
+  menu schedule. The activity scanner still runs every 30 seconds when permitted.
 - Each adaptive tick recomputes the delay after the previous refresh completes, sleeps, then calls the same
   `UsageStore.refresh()` used by fixed-interval mode, so the existing `isRefreshing` coalescing guard still
   applies — only one provider-batch refresh runs at a time regardless of cadence mode.

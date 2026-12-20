@@ -31,7 +31,7 @@ struct AdaptiveRolloutActivityTests {
             thermalState: .nominal)
 
         #expect(decision.reason == (age < 300 ? .codingActivity : .longIdle))
-        #expect(decision.delay == .seconds(age < 300 ? 300 : 1800))
+        #expect(decision.delay == .seconds(age < 300 ? 60 : 1800))
     }
 
     @Test(arguments: [
@@ -177,7 +177,7 @@ struct AdaptiveRolloutActivityTests {
 
         #expect(result.sessions.first?.lastActivityAt == activity)
         #expect(decision.reason == .codingActivity)
-        #expect(decision.delay == .seconds(300))
+        #expect(decision.delay == .seconds(60))
         #expect(visits.count == entryLimit)
     }
 

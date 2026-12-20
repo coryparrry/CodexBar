@@ -911,10 +911,13 @@ final class UsageStore {
             // only strongly held for the brief, synchronous decision computation below, never across
             // the sleep — a weak reference lets the store deallocate mid-sleep, same as fixed mode.
             self.timerTask = Task.detached(priority: .utility) { [weak self] in
+                var previousStart: ContinuousClock.Instant?
                 while !Task.isCancelled {
-                    guard let sleepDuration = await Self.nextAdaptiveTimerSleepDuration(for: self) else { return }
+                    guard let sleepDuration = await Self.nextAdaptiveTimerSleepDuration(
+                        for: self, previousStart: previousStart) else { return }
                     try? await Task.sleep(for: sleepDuration)
                     guard !Task.isCancelled else { return }
+                    previousStart = .now
                     await self?.refresh(enrichmentMode: .automatic)
                 }
             }

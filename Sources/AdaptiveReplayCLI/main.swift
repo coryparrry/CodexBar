@@ -99,7 +99,7 @@ enum AdaptiveReplayCLI {
     private static func renderTable(_ results: [ReplayMetrics]) -> String {
         var lines: [String] = []
         let header = [
-            "policy", "refreshes", "per24h", "sim advances", "active >5m", "staleness p50",
+            "policy", "refreshes", "per24h", "sim advances", "active >1m", "staleness p50",
             "staleness p95", "constrained ok",
         ]
         lines.append(header.joined(separator: "\t"))
