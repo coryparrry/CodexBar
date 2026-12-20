@@ -225,7 +225,7 @@ struct QuotaBurndownChartMenuView: View {
             }
             .chartXAxis(.hidden)
             .chartLegend(.hidden)
-            .frame(height: 66)
+            .frame(height: 60)
             .accessibilityLabel(L("Usage remaining"))
             HStack {
                 Text(self.focusDate(model.start, model: model))

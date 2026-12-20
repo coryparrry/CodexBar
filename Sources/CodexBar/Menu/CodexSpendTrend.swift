@@ -37,7 +37,7 @@ struct CodexSpendTrend: View {
         let title = days.count < self.dashboard.points.count
             ? L("Daily spend · %@", L("7d"))
             : self.dashboard.chartTitle ?? self.dashboard.accessibilityLabel
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 if let summary = selected?.hoverSummary {
                     Text(summary).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
@@ -123,6 +123,6 @@ struct CodexSpendTrend: View {
                     self.selection = days[max(0, Int(x.rounded()))].id
                 }
         }
-        .frame(height: 52)
+        .frame(height: 46)
     }
 }

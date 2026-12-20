@@ -52,11 +52,11 @@ switcher, dashboard and eligible credit purchases directly on the
 main menu. It shows one account at a time, even with stacked cards selected in the full layout.
 Fleet-only snapshots must never inherit this Mac’s account or spending data.
 
-The Codex focus menu keeps the plan curve, spending trend and reset history together.
-`Menu/QuotaBurndownChartMenuView.swift` draws measured remaining allowance and a dashed pace
-line beneath the dial, even while spending is loading. `Menu/PlanUtilizationHistoryChartMenuView.swift`
-uses dated rows for one or two windows and compact bars with hover details for longer histories.
-Saved plan selectors stay inline. The full menu and other providers keep their existing navigation.
+Codex focus shows the current plan curve once, beneath the dial. It keeps the spending
+graph below the plan panel. `Menu/QuotaBurndownChartMenuView.swift` draws remaining allowance
+and a dashed pace line even while spending is loading. The saved pace selector stays inline.
+The full menu retains the separate reset history in `Menu/PlanUtilizationHistoryChartMenuView.swift`.
+Keep that history out of the focus card so older weeks never add height.
 
 With cost tracking enabled, Focus shows the local account's cost summary inline regardless of the
 full menu's submenu preference. Click the spending heading to switch between recent days and the

@@ -114,17 +114,19 @@ extension StatusItemController {
         }
     }
 
-    private func codexInlinePlan(now: Date) -> CodexFocusPlan? {
+    private func codexInlinePlan(now: Date) -> QuotaBurndownChartMenuView? {
         guard !self.store.shouldHidePlanUtilizationMenuItem(for: .codex) else { return nil }
         let (selection, snapshot) = self.usageHistorySource(for: .codex)
         guard !selection.histories.isEmpty else { return nil }
-        let tabs = self.settings.planUsageChartTabs(for: .codex)
-        return CodexFocusPlan(
+        let plan = QuotaBurndownChartMenuView(
+            provider: .codex,
             histories: selection.histories,
             snapshot: snapshot,
-            now: now,
-            paceTab: tabs.burndown,
-            historyTab: tabs.utilization)
+            width: 0,
+            referenceDate: now,
+            tab: self.settings.planUsageChartTabs(for: .codex).burndown,
+            focus: true)
+        return plan.hasSeries ? plan : nil
     }
 
     private func addCodexFocusControls(

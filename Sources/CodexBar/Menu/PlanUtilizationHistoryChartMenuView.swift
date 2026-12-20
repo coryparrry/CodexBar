@@ -64,7 +64,6 @@ struct PlanUtilizationHistoryChartMenuView: View {
     let visibleSeries: [VisibleSeries]
     private let modelsBySeriesID: [String: Model]
     private let emptyModel: Model
-    private let focus: Bool
     private let width: CGFloat
 
     @State private var tab: PlanUsageChartTab
@@ -76,10 +75,8 @@ struct PlanUtilizationHistoryChartMenuView: View {
         snapshot: UsageSnapshot? = nil,
         width: CGFloat,
         referenceDate: Date = Date(),
-        tab: PlanUsageChartTab = .init(),
-        focus: Bool = false)
+        tab: PlanUsageChartTab = .init())
     {
-        self.focus = focus
         self._tab = State(initialValue: tab)
         let visibleSeries = Self.visibleSeries(
             histories: histories,
@@ -128,21 +125,7 @@ struct PlanUtilizationHistoryChartMenuView: View {
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: self.focus ? 32 : Layout.emptyStateHeight)
-            } else if self.focus {
-                // The hosting menu item measures once. Reserve only the tallest available tab.
-                ZStack(alignment: .topLeading) {
-                    ForEach(self.visibleSeries) { series in
-                        if let history = self.modelsBySeriesID[series.id] {
-                            let active = series.id == effectiveSelectedSeries?.id
-                            let title = series.selection.name == .weekly ? L("Weekly usage") : series.title
-                            self.focusHistory(history, title: title)
-                                .opacity(active ? 1 : 0)
-                                .allowsHitTesting(active)
-                                .accessibilityHidden(!active)
-                        }
-                    }
-                }
+                .frame(height: Layout.emptyStateHeight)
             } else {
                 let selected = self.selectedPointID.flatMap { id in model.points.first { $0.id == id } }
                 Chart { self.utilizationChartContent(model: model, selected: selected) }
@@ -189,8 +172,8 @@ struct PlanUtilizationHistoryChartMenuView: View {
                     .frame(height: Layout.detailHeight, alignment: .leading)
             }
         }
-        .padding(.horizontal, self.focus ? 0 : 16)
-        .padding(.vertical, self.focus ? 0 : 10)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .frame(minWidth: self.width, maxWidth: .infinity, alignment: .topLeading)
         .codexBarLocalized()
     }
@@ -655,75 +638,6 @@ struct PlanUtilizationHistoryChartMenuView: View {
     }
 
     #endif
-
-    private func focusHistory(_ model: Model, title: String) -> some View {
-        let point = model.points.first { $0.id == self.selectedPointID } ?? model.points.last
-        let gradient = LinearGradient(colors: [.cyan, .indigo], startPoint: .top, endPoint: .bottom)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label(title, systemImage: "chart.bar.fill").font(.headline)
-                Spacer()
-                let count = model.points.filter(\.isObserved).count
-                if count > 1 {
-                    Text(String(format: L("%d utilization samples"), count))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            if model.points.count <= 2 {
-                ForEach(model.points.reversed()) { sample in
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(Self.detailLine(point: sample)).font(.subheadline).monospacedDigit()
-                        if sample.isObserved {
-                            GeometryReader { geo in
-                                Capsule().fill(.quaternary)
-                                    .overlay(alignment: .leading) {
-                                        Capsule().fill(LinearGradient(
-                                            colors: [.indigo, .blue, .cyan],
-                                            startPoint: .leading,
-                                            endPoint: .trailing))
-                                            .frame(width: geo.size.width * min(1, max(0, sample.usedPercent / 100)))
-                                    }
-                            }
-                            .frame(height: 6)
-                        }
-                    }
-                }
-            } else {
-                HStack(alignment: .bottom, spacing: 4) {
-                    ForEach(model.points) { sample in
-                        Capsule().fill(.quaternary)
-                            .overlay(alignment: .bottom) {
-                                if sample.isObserved {
-                                    Capsule().fill(gradient)
-                                        .frame(height: 0.48 * min(100, max(0, sample.usedPercent)))
-                                }
-                            }
-                            .opacity(self.selectedPointID == nil || self.selectedPointID == sample.id ? 1 : 0.48)
-                            .frame(maxWidth: 22)
-                            .frame(maxWidth: .infinity)
-                            .contentShape(Rectangle())
-                            .onHover { inside in
-                                if inside { self.selectedPointID = sample.id }
-                            }
-                            .accessibilityLabel(Self.detailLine(point: sample))
-                    }
-                }
-                .frame(height: 48)
-                .onHover { inside in
-                    if !inside { self.selectedPointID = nil }
-                }
-                HStack {
-                    if let first = model.points.first, let last = model.points.last {
-                        Text(first.date, format: .dateTime.month(.abbreviated).day())
-                        Spacer()
-                        Text(last.date, format: .dateTime.month(.abbreviated).day())
-                    }
-                }
-                .font(.caption).foregroundStyle(.secondary)
-                Text(Self.detailLine(point: point)).font(.subheadline).monospacedDigit()
-            }
-        }
-    }
 
     private func xValue(for index: Int) -> PlottableValue<Double> {
         .value(L("Series"), Double(index))

@@ -117,8 +117,39 @@ struct CodexFocusTests {
         #expect(CodexSpendTrend.runIDs([active, active, points[4], active]) == [0, 0, 1, 1])
     }
 
-    private func details(weekly: Bool, costs: Bool = true) -> UsageMenuCardView.Model {
-        let values = [2, 4, 3, 7, 2, 3, 6, 5, 3, 8, 5, 7, 10, 4, 6, 3, 5, 8, 4, 2, 5, 3, 4, 9, 5, 6, 4, 8, 2, 7]
+    private func details(weekly: Bool, costs: Bool = true, onPace: Bool = false) -> UsageMenuCardView.Model {
+        let values: [Double] = [
+            2,
+            4,
+            3,
+            7,
+            2,
+            3,
+            6,
+            5,
+            3,
+            8,
+            5,
+            7,
+            10,
+            4,
+            6,
+            3,
+            5,
+            8,
+            4,
+            2,
+            5,
+            3,
+            4,
+            9,
+            15,
+            26,
+            12,
+            32,
+            8,
+            14.46,
+        ]
         let dashboard = InlineUsageDashboardModel(
             accessibilityLabel: "Codex usage",
             valueStyle: .currencyUSD,
@@ -132,7 +163,7 @@ struct CodexFocusTests {
                 .init(
                     id: String(day),
                     label: String(day + 1),
-                    value: weekly && day < 24 ? nil : Double(value),
+                    value: weekly && day < 24 ? nil : value,
                     accessibilityValue: String(value))
             },
             detailLines: [L("Partial local history · recorded token subtotal"), L("codex_api_estimate_hint")],
@@ -155,7 +186,7 @@ struct CodexFocusTests {
             percentStyle: .left,
             resetText: nil,
             detailText: nil,
-            detailLeftText: weekly ? "2% in deficit · Runs out in 3d 20h" : "Lasts until reset",
+            detailLeftText: weekly && !onPace ? "2% in deficit · Runs out in 3d 20h" : "Lasts until reset",
             detailRightText: nil,
             pacePercent: nil,
             paceOnTop: true)
@@ -226,7 +257,7 @@ struct CodexFocusTests {
     }
 
     @Test(arguments: [0, 3, 14])
-    func `plan usage fits the focus menu for sparse and long histories`(pastWeeks: Int) throws {
+    func `focus keeps the plan curve without growing a second usage section for older windows`(pastWeeks: Int) throws {
         let reset = self.now.addingTimeInterval(2 * 86400)
         var entries: [PlanUtilizationHistoryEntry] = []
         for week in (0..<pastWeeks).reversed() {
@@ -244,9 +275,15 @@ struct CodexFocusTests {
         }
         let history = PlanUtilizationSeriesHistory(name: .weekly, windowMinutes: 10080, entries: entries)
         let snapshot = self.snapshot(self.window(64, minutes: 10080, reset: 172_800))
-        let plan = try #require(CodexFocusPlan(histories: [history], snapshot: snapshot, now: self.now))
-        #expect(plan.pace != nil)
-        #expect(plan.history != nil)
+        let plan = QuotaBurndownChartMenuView(
+            provider: .codex,
+            histories: [history],
+            snapshot: snapshot,
+            width: 0,
+            referenceDate: self.now,
+            focus: true)
+        #expect(plan.hasSeries)
+        #expect(plan._seriesRemainingForTesting["weekly:10080"] == 36)
         let card = CodexFocusCard(
             usage: CodexFocusUsage(snapshot: snapshot, now: self.now),
             status: "Updated just now",
@@ -254,7 +291,7 @@ struct CodexFocusTests {
             recent: [],
             resetStyle: .countdown,
             now: self.now,
-            details: self.details(weekly: true, costs: pastWeeks != 0),
+            details: self.details(weekly: true, costs: pastWeeks != 0, onPace: true),
             plan: plan,
             waitingForCosts: pastWeeks == 0,
             scanningCosts: pastWeeks == 0,
@@ -266,7 +303,7 @@ struct CodexFocusTests {
             renderer.scale = 2
             let image = try #require(renderer.cgImage)
             #expect(image.width == 672)
-            let expected = pastWeeks == 0 ? 710...1010 : 1060...1320
+            let expected = pastWeeks == 0 ? 540...700 : 850...970
             #expect(expected.contains(image.height))
             if let path = ProcessInfo.processInfo.environment["CODEXBAR_FOCUS_RENDER"] {
                 let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
