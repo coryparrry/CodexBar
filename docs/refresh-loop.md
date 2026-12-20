@@ -157,3 +157,32 @@ storage directory walk remained active during the nine-second launch sample,
 after costs were available. This separate background scan remains a source of
 CPU and disk activity. No full menu interaction or provider latency benchmark
 was performed.
+
+### Follow-up plan for provider storage
+
+The launch sample showed sustained directory enumeration after the cost refresh.
+Keep the existing opt-in, background queue, refresh intervals and cancellation checks.
+In `Sources/CodexBarCore/ProviderStorageFootprint.swift`, reuse each root child's
+path and avoid opening confirmed empty, readable directories on macOS. The count
+key must be read separately because a mixed metadata request can hide regular
+file sizes. Missing counts and unreadable directories must still allow traversal
+and error reporting.
+
+Verify with `ProviderStorageFootprintTests`, including hidden files, sibling
+attribution, permission errors, literal names, symlinks and a directory populated
+between scans. Compare original and updated optimised scans of the same tree
+without modifying the files. Active logs can change size during a comparison.
+
+On 20 December 2026, standalone `swiftc -O` builds of the two scanner versions
+walked the live Codex home three times each while other builds ran. Median
+wall time fell from 15.89 to 9.91 seconds and process CPU time from 12.73 to
+7.38 seconds. In the final pair only the active sessions and turn metadata
+write-ahead log differed. A separate comparison of the temporary subtree
+matched all 79,793 component sizes and the 155,100,499-byte total. These
+timings cover optional background work, separate from the first spending result.
+
+A follow-up harness linked the actual release CodexBarCore object. In the final
+back-to-back comparison all 97 component sizes and the entire 35,397,739,009-byte
+total matched. The release scanner took 4.14 seconds against 7.17 seconds for
+the original standalone scanner. Filesystem caching and concurrent builds vary,
+so the paired observations are local measurements.

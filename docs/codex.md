@@ -795,8 +795,11 @@ stay silent. Hide personal information also applies to these notifications. Ther
 
 ## Local storage footprint
 
-Storage scans reuse top-level component paths within each scan. Symbolic links stay excluded, and path aliases
-and unnormalized roots retain their normalization fallback; directory totals and component names are unchanged.
+The storage scanner groups descendants under the current top-level entry during a depth-first walk.
+It standardizes the root path once and preserves literal component names. Symbolic links and package
+contents stay excluded. On macOS, the scanner requests directory entry counts with the listing and
+skips opening directories confirmed empty and readable. Unknown counts use normal traversal. Scans
+do not reuse old counts, so a new file inside a formerly empty directory appears on the next refresh.
 
 ## Key files
 - Web: `Sources/CodexBarCore/OpenAIWeb/*`

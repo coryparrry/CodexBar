@@ -101,6 +101,43 @@ struct ProviderStorageFootprintTests {
     }
 
     @Test
+    func `empty directories preserve sibling files and previously empty subtrees are rescanned`() throws {
+        let root = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let scanner = ProviderStorageScanner()
+        for name in ["one", "two"] {
+            let child = root.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: child.appendingPathComponent("empty"), withIntermediateDirectories: true)
+            try Data(repeating: 1, count: 3).write(to: child.appendingPathComponent(".hidden"))
+        }
+        let first = scanner.scan(provider: .codex, candidatePaths: [root.path])
+        #expect(first.totalBytes == 6)
+        #expect(first.components.map(\.name) == ["one", "two"])
+        #expect(first.components.map(\.totalBytes) == [3, 3])
+        try Data(repeating: 2, count: 5).write(to: root.appendingPathComponent("two/empty/file"))
+        let second = scanner.scan(provider: .codex, candidatePaths: [root.path])
+        #expect(second.totalBytes == 11)
+        #expect(second.components.map(\.name) == ["two", "one"])
+        #expect(second.components.map(\.totalBytes) == [8, 3])
+        #expect(second.unreadablePaths.isEmpty)
+    }
+
+    @Test
+    func `unreadable empty directories still produce a warning`() throws {
+        let root = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let locked = root.appendingPathComponent("locked", isDirectory: true)
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: false)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path) }
+        guard !FileManager.default.isReadableFile(atPath: locked.path) else { return }
+        let result = ProviderStorageScanner().scan(provider: .codex, candidatePaths: [root.path])
+        #expect(result.totalBytes == 0)
+        #expect(result.unreadablePaths.map { URL(fileURLWithPath: $0).lastPathComponent } == ["locked"])
+    }
+
+    @Test
     func `scanner records missing paths without failing`() throws {
         let root = try Self.makeTemporaryDirectory()
         let missing = root.appendingPathComponent("missing")
