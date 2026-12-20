@@ -327,8 +327,20 @@ private struct UsageMenuCardHeaderView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: UsageMenuCardLayout.headerLineSpacing) {
             HStack(alignment: .firstTextBaseline, spacing: UsageMenuCardLayout.headerColumnSpacing) {
-                UsageMenuCardTitleView(title: self.model.providerName)
-                Spacer()
+                HStack(spacing: 7) {
+                    if let icon = ProviderBrandIcon.image(for: self.model.provider) {
+                        Image(nsImage: icon)
+                            .renderingMode(.template)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 17, height: 17)
+                            .foregroundStyle(MenuHighlightStyle.primary(self.isHighlighted))
+                            .accessibilityHidden(true)
+                    }
+                    UsageMenuCardTitleView(title: self.model.providerName)
+                }
+                .layoutPriority(1)
+                Spacer(minLength: 0)
                 Text(self.model.email).font(.subheadline)
                     .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
                     .lineLimit(1).truncationMode(.middle)
@@ -394,7 +406,10 @@ private struct UsageMenuCardHeaderView: View {
                         }
                     }
                     .font(.footnote)
-                    .fontWeight(self.model.planEmphasis.isEmphasized ? .semibold : nil)
+                    .fontWeight(self.model.planEmphasis.isEmphasized ? .bold : .medium)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(MenuHighlightStyle.primary(self.isHighlighted).opacity(0.08), in: Capsule())
                     .foregroundStyle(self.model.planEmphasis.color(highlighted: self.isHighlighted))
                     .lineLimit(1)
                     .layoutPriority(2)

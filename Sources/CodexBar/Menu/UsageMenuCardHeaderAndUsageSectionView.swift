@@ -62,39 +62,53 @@ struct MetricRowHeader: View {
 
     private func horizontalHeader(title: String, percentText: String?, resetText: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            self.titleLabel(title, percentText: percentText)
-                .fixedSize(horizontal: true, vertical: false)
-            Spacer(minLength: 8)
-            self.resetLabel(resetText)
-                .fixedSize(horizontal: true, vertical: false)
+            Text(title)
+                .fontWeight(.medium)
+                .fixedSize()
+            // The live countdown can outgrow the header AppKit measured. Truncate it before the value.
+            self.resetLabel(resetText, lines: 1)
+            Spacer(minLength: 0)
+            self.valueLabel(percentText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func verticalHeader(title: String, percentText: String?, resetText: String) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
+        VStack(alignment: .leading, spacing: 2) {
             self.titleLabel(title, percentText: percentText)
-                .frame(maxWidth: .infinity, alignment: .leading)
             self.resetLabel(resetText)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
     private func titleLabel(_ title: String, percentText: String?) -> some View {
-        (Text(title) + Text(percentText.map { " " + $0 } ?? "").monospacedDigit())
-            .font(.body)
-            .fontWeight(.medium)
-            .lineLimit(1)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .fontWeight(.medium)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            self.valueLabel(percentText)
+        }
     }
 
-    private func resetLabel(_ resetText: String) -> some View {
+    @ViewBuilder
+    private func valueLabel(_ percentText: String?) -> some View {
+        if let percentText {
+            Text(percentText)
+                .font(.system(.body, design: .rounded, weight: .semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .layoutPriority(1)
+        }
+    }
+
+    private func resetLabel(_ resetText: String, lines: Int = 2) -> some View {
         Text(resetText)
             .monospacedDigit()
             .font(.footnote)
             .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
-            .lineLimit(2)
-            .multilineTextAlignment(.trailing)
+            .lineLimit(lines)
+            .multilineTextAlignment(.leading)
     }
 
     private func layoutPreservingHeader(

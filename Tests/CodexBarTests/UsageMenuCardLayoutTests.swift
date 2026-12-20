@@ -243,17 +243,50 @@ struct UsageMenuCardLayoutTests {
         #expect(fallbackHeight - shortHeight < 24)
     }
 
+    @Test
+    func `provider menu renders at standard width in both appearances`() throws {
+        let width: CGFloat = 310
+        let metrics = [("Session", 74.0, "Resets in 2h 18m"), ("Weekly", 42.0, "Resets Friday")].map {
+            UsageMenuCardView.Model.Metric(
+                id: $0.0,
+                title: $0.0,
+                percent: $0.1,
+                percentStyle: .left,
+                resetText: $0.2,
+                detailText: nil,
+                detailLeftText: nil,
+                detailRightText: nil,
+                pacePercent: nil,
+                paceOnTop: true)
+        }
+        let card = UsageMenuCardView(model: Self.model(metrics: metrics, preview: true), width: width)
+        for scheme in [ColorScheme.light, .dark] {
+            let renderer = ImageRenderer(content: card
+                .padding(.vertical, 8)
+                .background(scheme == .light ? Color(white: 0.96) : Color(white: 0.16))
+                .environment(\.colorScheme, scheme))
+            renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == Int(width * renderer.scale))
+            if let path = ProcessInfo.processInfo.environment["CODEXBAR_MENU_RENDER"] {
+                let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+                try png.write(to: URL(fileURLWithPath: "\(path)-\(scheme).png"))
+            }
+        }
+    }
+
     private static func model(
         metrics: [UsageMenuCardView.Model.Metric] = [],
         usageNotes: [String] = [],
         creditsText: String? = nil,
-        placeholder: String? = nil) -> UsageMenuCardView.Model
+        placeholder: String? = nil,
+        preview: Bool = false) -> UsageMenuCardView.Model
     {
         UsageMenuCardView.Model(
             provider: .codex,
             providerName: "Codex",
-            email: "steipete@gmail.com",
-            subtitleText: "Not fetched yet",
+            email: preview ? "alex@example.com" : "steipete@gmail.com",
+            subtitleText: preview ? "Updated just now" : "Not fetched yet",
             subtitleStyle: .info,
             planText: "Pro 20x",
             metrics: metrics,
@@ -269,6 +302,6 @@ struct UsageMenuCardLayoutTests {
             providerCost: nil,
             tokenUsage: nil,
             placeholder: placeholder,
-            progressColor: .blue)
+            progressColor: UsageMenuCardView.Model.progressColor(for: .codex))
     }
 }

@@ -26,6 +26,28 @@ struct MenuCardNumericTypographyTests {
         #expect(abs(narrow - wide) < 0.1)
     }
 
+    @Test
+    func `a longer live reset preserves the trailing percentage`() throws {
+        func trailingPixels(reset: String) throws -> Data {
+            let header = MetricRowHeader(
+                title: "Session",
+                layoutTitle: "Session",
+                resetText: reset,
+                layoutResetText: "Resets in 2h",
+                isHighlighted: false,
+                percentText: "88% used",
+                layoutPercentText: "88% used")
+            let renderer = ImageRenderer(content: header.frame(width: 256))
+            renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            let crop = try #require(image.cropping(to: CGRect(x: 412, y: 0, width: 100, height: image.height)))
+            return try #require(NSBitmapImageRep(cgImage: crop).representation(using: .png, properties: [:]))
+        }
+        let original = try trailingPixels(reset: "Resets in 2h")
+        let refreshed = try trailingPixels(reset: "Resets Wednesday, August 14 at 11:59 PM")
+        #expect(original == refreshed)
+    }
+
     private func headerWidth(title: String, percent: String, reset: String? = nil) -> CGFloat {
         let header = MetricRowHeader(
             title: title,

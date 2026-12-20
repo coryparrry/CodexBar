@@ -5,7 +5,7 @@ struct UsageMenuCardTitleView: View {
 
     var body: some View {
         Text(self.title)
-            .font(.headline)
+            .font(.title3)
             .fontWeight(.semibold)
             .lineLimit(1)
             .truncationMode(.tail)

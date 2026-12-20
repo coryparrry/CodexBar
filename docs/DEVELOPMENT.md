@@ -26,6 +26,27 @@ read_when:
 ./Scripts/launch.sh
 ```
 
+### Usage menu design and verification plan
+
+Keep the native NSMenu responsible for the menu surface, keyboard shortcuts and selection.
+The SwiftUI views in `Sources/CodexBar/Menu` pair the provider mark with its name and align quota values
+along the trailing edge. The shared `UsageProgressBar` also appears in Settings.
+The provider switcher in `StatusItem/StatusItemController+SwitcherViews.swift` keeps its existing
+hit targets and quota indicators.
+
+Check both appearances and narrow widths. Long localized reset times can move to a second line
+when the menu opens. During refresh the hosted row must keep its measured height and preserve
+the percentage even when the countdown expands. Use synthetic data to check these cases locally.
+
+```bash
+source Scripts/test_environment.sh
+CODEXBAR_MENU_RENDER=/tmp/usage swift test --filter 'UsageMenuCardLayoutTests|MenuCardNumericTypographyTests|MenuCardQuotaWarningMarkerTests|ProviderSwitcherButtonTests|SwitcherExhaustedQuotaTests'
+make check
+```
+
+The optional render path writes light and dark provider cards on solid backgrounds.
+Check system material, pointer tracking and keyboard navigation separately in a running app.
+
 ### Development Workflow
 
 1. **Make code changes** in `Sources/CodexBar/`
