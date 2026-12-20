@@ -68,6 +68,7 @@ struct CodexFocusCard: View {
     let resetStyle: ResetTimeDisplayStyle
     let now: Date
     var details: UsageMenuCardView.Model?
+    var hasCostHistory = false
     var costsSpanAccounts = false
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
@@ -115,6 +116,7 @@ struct CodexFocusCard: View {
                 CodexFocusDetails(
                     model: details,
                     displayedIDs: Set(self.usage.lanes.map(\.metricID)),
+                    hasCostHistory: self.hasCostHistory,
                     costsSpanAccounts: self.costsSpanAccounts)
             }
             if !self.recent.isEmpty {
@@ -175,12 +177,17 @@ struct CodexFocusCard: View {
                 Text(reset).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                     .padding(.leading, 14)
             }
-            if let metric = self.details?.metrics.first(where: { $0.id == lane.metricID }),
-               let pace = metric.linePresentation(title: metric.title).metaText
-            {
-                Text(pace).font(.footnote).monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, 14)
+            if let metric = self.details?.metrics.first(where: { $0.id == lane.metricID }) {
+                let notes = [
+                    metric.linePresentation(title: metric.title).metaText,
+                    metric.detailText,
+                    metric.dailyTargetText,
+                ].compactMap(\.self).filter { !$0.isEmpty }
+                if !notes.isEmpty {
+                    Text(notes.joined(separator: " · ")).font(.footnote).monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 14)
+                }
             }
         }
         .accessibilityElement(children: .combine)

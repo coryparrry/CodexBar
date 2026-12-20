@@ -4,6 +4,7 @@ import SwiftUI
 struct CodexFocusDetails: View {
     let model: UsageMenuCardView.Model
     let displayedIDs: Set<String>
+    let hasCostHistory: Bool
     let costsSpanAccounts: Bool
 
     private var additionalMetrics: [UsageMenuCardView.Model.Metric] {
@@ -19,8 +20,31 @@ struct CodexFocusDetails: View {
         if let stale = self.model.lastKnownUsageText {
             Text(stale).font(.footnote).foregroundStyle(.secondary)
         }
-        if let dashboard = self.model.inlineUsageDashboard, !dashboard.kpis.isEmpty {
+        if !self.model.quotaSubscriptionNotes.isEmpty {
+            self.notes(self.model.quotaSubscriptionNotes)
+        }
+        let dashboard = self.model.inlineUsageDashboard
+        let hasDashboard = dashboard?.kpis.isEmpty == false
+        if let dashboard, hasDashboard {
             self.activity(dashboard)
+        } else if !self.model.supplementalUsageNotes.isEmpty {
+            self.notes(self.model.supplementalUsageNotes)
+        }
+        let fallback = StatusItemController.costMenuVisibleDetailLines(
+            provider: .codex, tokenUsage: self.model.tokenUsage, hasSubmenu: self.hasCostHistory)
+        if !hasDashboard, !fallback.isEmpty {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(self.costsSpanAccounts ? L("This Mac") : L("Cost")).font(.headline)
+                self.notes(fallback).monospacedDigit()
+            }
+        } else if let error = self.model.tokenUsage?.errorLine, !error.isEmpty {
+            Text(error).font(.footnote).foregroundStyle(.red)
+        }
+        if !self.model.providerDetails.isEmpty {
+            ProviderDetailSectionsContent(
+                sections: self.model.providerDetails,
+                chartColor: self.model.progressColor,
+                paceVisible: self.model.detailPaceVisible)
         }
         let metrics = self.additionalMetrics
         if !metrics.isEmpty || self.model.creditsText != nil || self.model.limitResetCredits != nil ||
@@ -29,7 +53,7 @@ struct CodexFocusDetails: View {
             VStack(alignment: .leading, spacing: 10) {
                 Divider()
                 if let credits = self.model.creditsText {
-                    self.row("creditcard", label: L("Credits"), value: credits)
+                    self.row("creditcard", label: L("Credits"), value: credits, note: self.model.creditsHintText)
                 }
                 if let reset = self.model.limitResetCredits {
                     LimitResetCreditsContent(presentation: reset)
@@ -39,7 +63,9 @@ struct CodexFocusDetails: View {
                     self.row(
                         symbol,
                         label: metric.title,
-                        value: metric.statusText ?? metric.percentLabel)
+                        value: metric.statusText ?? metric.percentLabel,
+                        note: [metric.resetText, metric.detailText, metric.dailyTargetText]
+                            .compactMap(\.self).joined(separator: " · "))
                 }
                 if let cost = self.model.providerCost {
                     ProviderCostContent(section: cost, progressColor: self.model.progressColor)
@@ -81,19 +107,39 @@ struct CodexFocusDetails: View {
             }
             .padding(12)
             .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            ForEach(dashboard.detailLines.indices, id: \.self) { index in
-                Text(dashboard.detailLines[index]).font(.footnote).foregroundStyle(.secondary)
+            if let previous = dashboard.quotaWindows.dropFirst().first {
+                self.row(
+                    "clock.arrow.circlepath",
+                    label: previous.title,
+                    value: previous.value,
+                    note: [previous.range, previous.note].compactMap(\.self).joined(separator: " · "))
+            }
+            self.notes(dashboard.detailLines)
+        }
+    }
+
+    private func notes(_ lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(lines.indices, id: \.self) { index in
+                Text(lines[index]).font(.footnote).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    private func row(_ symbol: String, label: String, value: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol).frame(width: 17).foregroundStyle(.secondary).accessibilityHidden(true)
-            Text(label)
-            Spacer(minLength: 0)
-            Text(value).monospacedDigit().fontWeight(.medium).multilineTextAlignment(.trailing)
+    private func row(_ symbol: String, label: String, value: String, note: String?) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).frame(width: 17).foregroundStyle(.secondary).accessibilityHidden(true)
+                Text(label)
+                Spacer(minLength: 0)
+                Text(value).monospacedDigit().fontWeight(.medium).multilineTextAlignment(.trailing)
+            }
+            if let note, !note.isEmpty {
+                Text(note).font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 25)
+            }
         }
         .accessibilityElement(children: .combine)
     }

@@ -619,7 +619,7 @@ extension StatusItemController {
         return false
     }
 
-    private func addOpenAIWebItemsIfNeeded(
+    func addOpenAIWebItemsIfNeeded(
         to menu: NSMenu,
         currentProvider: UsageProvider,
         context: OpenAIWebContext,
@@ -677,9 +677,7 @@ extension StatusItemController {
                 context: context.openAIContext,
                 addedOpenAIWebItems: addedOpenAIWebItems)
             self.addUsageHistoryClusterIfNeeded(to: menu, context: context)
-            if !self.usesCodexFocus {
-                self.addUserPluginMenuCards(to: menu, width: context.menuWidth)
-            }
+            self.addUserPluginMenuCards(to: menu, width: context.menuWidth)
         }
     }
 
@@ -1244,7 +1242,7 @@ extension StatusItemController {
         return image
     }
 
-    private func makeBuyCreditsItem() -> NSMenuItem {
+    func makeBuyCreditsItem() -> NSMenuItem {
         let item = NSMenuItem(
             title: L("Buy Credits..."),
             action: #selector(self.openCreditsPurchase),

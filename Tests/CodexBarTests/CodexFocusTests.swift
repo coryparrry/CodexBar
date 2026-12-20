@@ -71,6 +71,29 @@ struct CodexFocusTests {
         #expect(CodexFocusUsage.recentWindow(self.snapshot(self.window(0), weekly), now: self.now) == weekly)
     }
 
+    @Test
+    func `focus shows dashboard and relevant actions without duplicating app commands`() {
+        let descriptor = MenuDescriptor(sections: [
+            .init(entries: [
+                .action("Account", .addCodexAccount),
+                .action("Dashboard", .dashboard),
+                .action("Status", .statusPage),
+                .action("Changelog", .changelog),
+            ]),
+            .init(entries: [.action("Refresh", .refresh), .action("Quit", .quit)]),
+        ])
+        func actions(account: Bool, incident: Bool) -> [MenuDescriptor.MenuAction] {
+            descriptor.codexFocusActions(needsAccount: account, hasIncident: incident)
+                .flatMap(\.entries).compactMap { entry in
+                    guard case let .action(_, action) = entry else { return nil }
+                    return action
+                }
+        }
+        #expect(actions(account: false, incident: false) == [.dashboard])
+        #expect(actions(account: true, incident: false) == [.addCodexAccount, .dashboard])
+        #expect(actions(account: false, incident: true) == [.dashboard, .statusPage])
+    }
+
     private func details() -> UsageMenuCardView.Model {
         let values = [2, 4, 3, 7, 2, 3, 6, 5, 3, 8, 5, 7, 10, 4, 6, 3, 5, 8, 4, 2, 5, 3, 4, 9, 5, 6, 4, 8, 2, 7]
         let dashboard = InlineUsageDashboardModel(
@@ -86,6 +109,10 @@ struct CodexFocusTests {
                 .init(id: String(day), label: String(day + 1), value: Double(value), accessibilityValue: String(value))
             },
             detailLines: ["Estimated from local Codex logs."],
+            quotaWindows: [
+                .init(id: "current", title: "Current window", range: "Dec 16 – Dec 23", value: "$28 · 3.6M"),
+                .init(id: "previous", title: "Previous window", range: "Dec 9 – Dec 16", value: "$37 · 4.2M"),
+            ],
             barColor: .teal,
             currencyCode: "USD",
             chartTitle: "Daily spend · 30 days")
@@ -143,7 +170,7 @@ struct CodexFocusTests {
             let image = try #require(renderer.cgImage)
             #expect(image.width == 672)
             if expanded {
-                #expect((500...960).contains(image.height))
+                #expect((900...1080).contains(image.height))
             } else {
                 #expect(image.height < 440)
             }

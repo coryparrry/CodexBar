@@ -46,6 +46,7 @@ extension StatusItemController {
                 else { return nil }
                 return CodexFocusCard.Recent(id: provider, window: window)
             }
+        let web = source.isFleet ? nil : self.openAIWebContext(currentProvider: .codex, showAllAccounts: false)
         let card = CodexFocusCard(
             usage: usage,
             status: status,
@@ -54,7 +55,8 @@ extension StatusItemController {
             resetStyle: self.settings.resetTimeDisplayStyle,
             now: now,
             details: model,
-            costsSpanAccounts: model?.inlineUsageDashboard != nil &&
+            hasCostHistory: web?.hasCostHistory == true,
+            costsSpanAccounts: model != nil &&
                 self.store.tokenCostIsAccountAgnostic(for: .codex))
         let width: CGFloat = 336
         self.performMenuMutationWithoutAnimation {
@@ -66,8 +68,8 @@ extension StatusItemController {
                 id: "codexFocus",
                 width: width))
             menu.addItem(.separator())
-            if !source.isFleet {
-                self.addCodexFocusDetails(to: menu, width: width)
+            if let web {
+                self.addCodexFocusControls(to: menu, width: width, model: model, web: web)
             }
             let meta = MenuDescriptor.metaSection(
                 updateReady: self.updater.updateStatus.isUpdateReady,
@@ -81,31 +83,57 @@ extension StatusItemController {
         }
     }
 
-    private func addCodexFocusDetails(to menu: NSMenu, width: CGFloat) {
-        let title = L("Details for %@", ProviderDescriptorRegistry.descriptor(for: .codex).metadata.displayName)
-        let submenu = NSMenu(title: title)
-        submenu.autoenablesItems = false
-        let display = self.codexAccountMenuDisplay(for: .codex)
-        if let display, display.showSwitcher {
+    private func addCodexFocusControls(
+        to menu: NSMenu,
+        width: CGFloat,
+        model: UsageMenuCardView.Model?,
+        web: OpenAIWebContext)
+    {
+        // Keep a single account's summary visible, even when the full menu uses stacked cards.
+        if let display = self.codexAccountMenuDisplay(for: .codex) {
             self.addSwitcher(self.makeCodexAccountSwitcherView(display: display, menu: menu, width: width), to: menu)
         }
-        var descriptor = self.makeMenuDescriptor(provider: .codex, includeContextualActions: true)
-        // The final app commands already live in the root menu.
-        _ = descriptor.sections.popLast()
-        let context = MenuUpdateContext(
-            provider: .codex,
+        if web.canShowBuyCredits {
+            menu.addItem(self.makeBuyCreditsItem())
+        }
+        self.addStorageMenuCardSection(to: menu, provider: .codex, width: width)
+        if !self.store.planUtilizationHistorySelection(for: .codex).histories.isEmpty {
+            self.addUsageHistoryMenuItemIfNeeded(to: menu, provider: .codex, width: width)
+        }
+        self.addOpenAIWebItemsIfNeeded(
+            to: menu,
             currentProvider: .codex,
-            switcherSelection: .provider(.codex),
-            menuWidth: width,
-            codexAccountDisplay: display?.showAll == true ? display : nil,
-            tokenAccountDisplay: nil,
-            openAIContext: self.openAIWebContext(currentProvider: .codex, showAllAccounts: display?.showAll == true),
-            descriptor: descriptor)
-        self.addSwitcherScopedMenuContent(into: submenu, captureMenu: menu, context: context)
-        self.flushHostedMenuRowRendering(in: submenu)
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: "chart.xyaxis.line", accessibilityDescription: nil)
-        item.submenu = submenu
-        menu.addItem(item)
+            context: web,
+            addedOpenAIWebItems: false)
+        let descriptor = self.makeMenuDescriptor(provider: .codex, includeContextualActions: true)
+        let actions = descriptor.codexFocusActions(
+            needsAccount: model == nil || model?.subtitleStyle == .error || self.store.snapshot(for: .codex) == nil,
+            hasIncident: self.store.status(for: .codex).map { $0.indicator != .none } ?? false)
+        self.addActionableSections(actions, to: menu, width: width, provider: .codex)
+        if menu.items.last?.isSeparatorItem == false {
+            menu.addItem(.separator())
+        }
+    }
+}
+
+extension MenuDescriptor {
+    /// The summary already owns its app commands. Only surface account setup and service status when relevant.
+    func codexFocusActions(needsAccount: Bool, hasIncident: Bool) -> [Section] {
+        self.sections.compactMap { section in
+            let entries = section.entries.filter { entry in
+                switch entry {
+                case .action(_, .dashboard), .action(_, .focusAgentSession), .submenu, .text:
+                    true
+                case .action(_, .addCodexAccount):
+                    needsAccount
+                case .action(_, .statusPage):
+                    hasIncident
+                default:
+                    false
+                }
+            }
+            guard entries.contains(where: \.isActionable) else { return nil }
+            return Section(entries: entries)
+        }
     }
 }
