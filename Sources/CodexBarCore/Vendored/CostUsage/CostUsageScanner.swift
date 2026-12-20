@@ -6147,12 +6147,14 @@ enum CostUsageScanner {
     }
 
     // swiftlint:disable:next cyclomatic_complexity function_body_length
-    private static func loadCodexDaily(
+    static func loadCodexDaily(
         range: CostUsageDayRange,
+        buildDailyReport: Bool = true,
         now: Date,
         options: Options,
         checkCancellation: CancellationCheck?) throws -> CostUsageDailyReport
     {
+        try checkCancellation?()
         let loadedCache = Self.loadCodexCache(options: options, range: range)
         defer { loadedCache.release() }
         var cache = loadedCache.cache
@@ -6222,7 +6224,7 @@ enum CostUsageScanner {
         // last published cache (including its freshness timestamp and durable priority cursor)
         // untouched so the next refresh retries validation against the same baseline.
         if plan.priorityValidationPending {
-            guard cache.roots == plan.rootsFingerprint,
+            guard buildDailyReport, cache.roots == plan.rootsFingerprint,
                   cache.timeZoneIdentifier == range.calendar.timeZone.identifier
             else { return CostUsageDailyReport(data: [], summary: nil) }
             return previousReport?.report ?? Self.buildCodexReportFromCache(
@@ -6741,6 +6743,8 @@ enum CostUsageScanner {
                 previousReport: previousReport)
         }
 
+        // Token refresh projects the committed read view below the scan, including retained reports.
+        guard buildDailyReport else { return CostUsageDailyReport(data: [], summary: nil) }
         if let previous = Self.codexPreviousReport(
             cache: cache,
             range: range,

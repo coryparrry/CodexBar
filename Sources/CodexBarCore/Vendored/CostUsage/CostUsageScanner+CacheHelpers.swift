@@ -1208,6 +1208,7 @@ extension CostUsageScanner {
         priorityTurns: [String: CodexPriorityTurnMetadata]? = nil,
         pricingResolver: CostUsagePricing.CodexResolver? = nil,
         customPricing: CostUsageCustomPricing? = nil,
+        includeTemporalBuckets: Bool = true,
         onPricedRow: ((CodexUsageRow, Double?, Bool) -> Void)? = nil,
         modelsDevCatalogLoader: (URL?) -> ModelsDevCatalog? = {
             CostUsagePricing.modelsDevCatalog(cacheRoot: $0)
@@ -1336,6 +1337,8 @@ extension CostUsageScanner {
                 for row in pricing.rowsByDayModel[day]?[breakdown.modelName] ?? [] {
                     totalReasoning.add(row.reasoning)
                 }
+                // Session and project summaries consume daily values only.
+                guard includeTemporalBuckets || onPricedRow != nil else { continue }
                 Self.addCodexHourly(
                     rows: pricing.rowsByDayModel[day]?[breakdown.modelName] ?? [],
                     pricing: pricing,

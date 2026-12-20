@@ -103,3 +103,57 @@ read_when:
 - Auto-seed a log if none exists via `codex exec --skip-git-repo-check --json "ping"` (currently not executed).
 
 See also: `docs/status.md`, `docs/ui.md`.
+
+## Codex spending load plan
+
+The first cached spend read runs at user-initiated priority on the existing serial
+`CostUsageScanExecutor` queue. A busy Mac can otherwise delay the first visible
+totals for many seconds. It still waits for work already on that queue. Background
+catch-up and file scanning keep their normal scheduling.
+
+- `CostUsageFetcher` asks the Codex scanner to update the ledger and then builds
+  the published report from the committed view. The standalone daily API still
+  produces a report. A bounded scan can still retain an earlier report.
+- In `Sources/CodexBarCore/Vendored/CostUsage`, the project and session projections
+  share the daily report's pricing settings and skip unused time buckets. The
+  top-level report keeps hourly and exact quota-window data. Per-file and project
+  pricing reconciliation stays separate to preserve totals.
+- Keep the previous parser hash compatible in `CostUsageStore` because this change
+  affects report preparation only. A needless rebuild would slow the first load.
+
+Check the work counts in `CostUsageStoreReadWorkTests`, migration coverage in
+`CostUsageStoreTests`, and serial execution and cancellation in
+`CostUsageScanExecutorTests`. For timing, use a private SQLite backup and the
+same pricing catalog, disable optional sources, and compare cold and repeated
+cached loads in separate processes. Check daily values and session counts.
+Record process CPU time alongside wall time because other builds affect both
+scheduling and elapsed time. These timings exclude network probes and UI rendering.
+
+### Local measurements on 20 December 2026
+
+A local harness called `CostUsageFetcher.loadCachedCodexTokenSnapshotResult`
+with Pi disabled. Each pair used the same 45 MB SQLite backup and pricing
+catalog, a fresh process, and a second read inside that process. The original
+debug build was measured on the pre-change ledger. The new builds adopted that
+ledger on first read. All comparisons returned 286 sessions, 17 projects and
+nine daily entries. Daily JSON matched within 1e-12 absolute or relative
+floating-point tolerance.
+
+| Build | First read, seconds | Repeat, seconds | First read CPU, seconds |
+| --- | --- | --- | --- |
+| Original debug | 44.04, 9.94, 6.43 | 26.55, 11.16, 5.64 | 3.97, 3.58, 3.53 |
+| Updated debug | 3.55, 6.44, 3.26 | 4.11, 3.69, 2.67 | 2.58, 2.85, 2.66 |
+| Updated release | 1.25, 0.83, 0.84 | 0.76, 0.59, 1.27 | 1.03, 0.68, 0.68 |
+
+The Mac was also compiling other projects. CPU contention varied substantially,
+particularly during the first debug pair. The release numbers describe the local
+build delivered here. Only the debug comparison isolates the build configuration.
+The four-file synthetic refresh built six reports, down from seven, while keeping
+the complete snapshot equal to the reference.
+
+The packaged arm64 app passed the isolated launch check. On a normal restart
+the app logged a successful 1.00-second Codex cost refresh. The optional provider
+storage directory walk remained active during the nine-second launch sample,
+after costs were available. This separate background scan remains a source of
+CPU and disk activity. No full menu interaction or provider latency benchmark
+was performed.

@@ -36,12 +36,14 @@ extension CostUsageScanner {
             ?? modelsDevCatalogLoader(modelsDevCacheRoot)
             ?? ModelsDevCatalog(providers: [:])
         let pricingResolver = CostUsagePricing.CodexResolver(catalog: resolvedModelsDevCatalog)
+        let customPricing = CostUsagePricing.customPricingOverlay()
         let daily = Self.buildCodexReportFromCache(
             cache: cache,
             range: range,
             modelsDevCatalog: resolvedModelsDevCatalog,
             priorityTurns: priorityTurns,
-            pricingResolver: pricingResolver)
+            pricingResolver: pricingResolver,
+            customPricing: customPricing)
         guard includeBreakdowns else { return (daily, [], []) }
         var latestSessions: [String: (usage: CostUsageFileUsage, report: CostUsageDailyReport, path: String)] = [:]
         let projectPathResolver = CodexCanonicalProjectPathResolver()
@@ -63,7 +65,9 @@ extension CostUsageScanner {
                 range: range,
                 modelsDevCatalog: resolvedModelsDevCatalog,
                 priorityTurns: priorityTurns,
-                pricingResolver: pricingResolver)
+                pricingResolver: pricingResolver,
+                customPricing: customPricing,
+                includeTemporalBuckets: false)
             let includeSession = sessionRoots.map {
                 Self.isWithinCodexRoots(fileURL: URL(fileURLWithPath: filePath), roots: $0)
             } ?? true
@@ -113,7 +117,9 @@ extension CostUsageScanner {
                 range: range,
                 modelsDevCatalog: resolvedModelsDevCatalog,
                 priorityTurns: priorityTurns,
-                pricingResolver: pricingResolver)
+                pricingResolver: pricingResolver,
+                customPricing: customPricing,
+                includeTemporalBuckets: false)
             let resolvedPath = projectPath.isEmpty ? nil : projectPath
             return CostUsageProjectBreakdown(
                 name: Self.codexProjectName(path: resolvedPath),
