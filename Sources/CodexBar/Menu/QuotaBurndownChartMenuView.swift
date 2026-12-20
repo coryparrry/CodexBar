@@ -12,6 +12,7 @@ struct QuotaBurndownChartMenuView: View {
     }
 
     private let series: [Series]
+    private let focus: Bool
     private let width: CGFloat
     private let color: Color
 
@@ -23,8 +24,10 @@ struct QuotaBurndownChartMenuView: View {
         snapshot: UsageSnapshot? = nil,
         width: CGFloat,
         referenceDate: Date = Date(),
-        tab: PlanUsageChartTab = .init())
+        tab: PlanUsageChartTab = .init(),
+        focus: Bool = false)
     {
+        self.focus = focus
         self._tab = State(initialValue: tab)
         // Provider-specific by design: Antigravity reports same-reset corrections as large as 2.27 percentage points.
         let usageDecreaseTolerance: Double = provider == .antigravity ? 2.5 : 0
@@ -73,6 +76,18 @@ struct QuotaBurndownChartMenuView: View {
         let selected = self.tab.selected(in: self.series)
 
         VStack(alignment: .leading, spacing: 10) {
+            if self.focus {
+                HStack {
+                    Text(L("Plan Usage")).font(.system(size: 17, weight: .semibold))
+                    Spacer()
+                    HStack(spacing: 5) {
+                        Rectangle().frame(width: 6, height: 1)
+                        Rectangle().frame(width: 6, height: 1)
+                        Text(L("display_mode_pace")).font(.caption)
+                    }
+                    .foregroundStyle(.secondary)
+                }
+            }
             if self.series.count > 1 {
                 Picker(selection: Binding(
                     get: { selected?.id ?? "" },
@@ -89,7 +104,11 @@ struct QuotaBurndownChartMenuView: View {
                 .controlSize(self.series.count > 3 ? .small : .regular)
             }
 
-            if let selected {
+            if self.focus, let selected {
+                self.focusChart(selected)
+                Text(selected.lastKnownUsageMessage).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let selected {
                 Chart {
                     ForEach(selected.model.ideal, id: \.date) { point in
                         LineMark(
@@ -154,6 +173,74 @@ struct QuotaBurndownChartMenuView: View {
         .padding(.vertical, 10)
         .frame(minWidth: self.width, maxWidth: .infinity, alignment: .topLeading)
         .codexBarLocalized()
+    }
+
+    private func focusChart(_ series: Series) -> some View {
+        let model = series.model
+        let accent = LinearGradient(colors: [.indigo, .cyan, .mint], startPoint: .leading, endPoint: .trailing)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(series.title).font(.headline)
+                Spacer()
+                if let remaining = model.samples.last?.remainingPercent {
+                    Text(UsageFormatter.percentText(remaining, suffix: L("usage_percent_suffix_left")))
+                        .font(.system(.title2, design: .rounded).bold()).monospacedDigit()
+                }
+            }
+            Chart {
+                ForEach(model.ideal, id: \.date) { point in
+                    LineMark(
+                        x: .value("Time", point.date),
+                        y: .value(L("Usage remaining"), point.remainingPercent),
+                        series: .value("Series", "Ideal"))
+                        .foregroundStyle(Color.secondary)
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                }
+                ForEach(model.samples, id: \.date) { point in
+                    AreaMark(x: .value("Time", point.date), y: .value(L("Usage remaining"), point.remainingPercent))
+                        .foregroundStyle(LinearGradient(
+                            colors: [.cyan.opacity(0.3), .cyan.opacity(0.01)],
+                            startPoint: .top,
+                            endPoint: .bottom))
+                        .accessibilityHidden(true)
+                    LineMark(
+                        x: .value("Time", point.date),
+                        y: .value(L("Usage remaining"), point.remainingPercent),
+                        series: .value("Series", "Observed"))
+                        .foregroundStyle(accent)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                }
+                if let last = model.samples.last {
+                    PointMark(x: .value("Time", last.date), y: .value(L("Usage remaining"), last.remainingPercent))
+                        .foregroundStyle(.cyan)
+                        .symbolSize(55)
+                }
+            }
+            .chartXScale(domain: model.start...model.reset, range: .plotDimension(padding: 4))
+            .chartYScale(domain: 0...100, range: .plotDimension(padding: 5))
+            .chartYAxis {
+                AxisMarks(position: .trailing, values: [0, 50, 100]) { tick in
+                    AxisGridLine().foregroundStyle(.primary.opacity(0.09))
+                    AxisValueLabel {
+                        if let percent = tick.as(Double.self) {
+                            Text(UsageFormatter.percentString(percent)).font(.caption2)
+                        }
+                    }
+                }
+            }
+            .chartXAxis(.hidden)
+            .chartLegend(.hidden)
+            .frame(height: 100)
+            .accessibilityLabel(L("Usage remaining"))
+            HStack(alignment: .top) {
+                self.axisLabel(for: model.start, model: model, alignment: .leading)
+                Spacer()
+                self.axisLabel(for: model.reset, model: model, alignment: .trailing)
+            }
+            .font(.caption).monospacedDigit()
+        }
+        .padding(14)
+        .background(CodexFocusBackground())
     }
 
     var hasSeries: Bool {

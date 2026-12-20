@@ -31,7 +31,8 @@ read_when:
 The Mac app registers Codex focus as its default. With Codex enabled, `StatusItemController+CodexFocus.swift`
 uses one text-only status item. `Menu/CodexFocusUsage.swift` puts a single remaining percentage inside
 a dial, or labels both rings separately when the session and weekly quotas are active.
-Native history and command rows use SF Symbols only in the focus layout.
+The header, allowance and cost summary share 16-point side insets. Let macOS control native
+action icons. The custom Refresh row uses the same plain text inset as Settings and Quit.
 The session takes priority unless weekly usage blocks it. Weekly and then local monthly quotas
 can supply a missing session. An em dash means there is no current value.
 For a local Codex account, the header and pace labels reuse the redacted menu model.
@@ -39,7 +40,8 @@ For a local Codex account, the header and pace labels reuse the redacted menu mo
 currency, history period and coverage notes. Totals shared across accounts carry the **This Mac** label.
 The Codex rows in `Menu/InlineUsageDashboardContent.swift` pair cost and token totals by period.
 `Menu/CodexSpendTrend.swift` plots the last seven days when any of them have spending, otherwise
-it keeps the full period. The period totals below the graph always retain their own labels.
+it keeps the full period. Fit the graph to the recorded interval, trimming only unknown leading days.
+Keep measured zeros, recent gaps and the original period labels. Hide the plot until two days are recorded.
 Check sparse history for gaps, hover values and a readable scale in both appearances.
 Use today’s session tokens even when the latest active day was earlier. Keep lower bounds visible
 and preserve the full history notes on hover. Hide zero balances unless they carry a warning or reset detail.
@@ -50,7 +52,13 @@ switcher, dashboard, eligible credit purchases and individual history charts dir
 main menu. It shows one account at a time, even with stacked cards selected in the full layout.
 Fleet-only snapshots must never inherit this Mac’s account or spending data.
 
-The render test below produces compact, weekly-only and detailed fixtures in light and dark appearances.
+The Codex focus Plan Usage submenu reuses the recorded series and saved tabs. In
+`Menu/QuotaBurndownChartMenuView.swift`, compare measured remaining allowance with the dashed pace
+line. In `Menu/PlanUtilizationHistoryChartMenuView.swift`, show up to four reset windows as dated
+rows. Longer histories fill the available width and retain hover inspection. Keep the full menu
+and other providers on their existing layouts. Include the focus mode in the submenu cache key.
+
+The render tests below cover light and dark appearances, including one, four and fifteen windows.
 Check weekly-only height, long window titles, previous-window labels, cost fallback, incident actions
 and account setup. Verify native chart navigation and account switching separately in a running app.
 

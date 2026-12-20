@@ -70,7 +70,6 @@ struct CodexFocusCard: View {
     var details: UsageMenuCardView.Model?
     var hasCostHistory = false
     var costsSpanAccounts = false
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
     var body: some View {
@@ -133,12 +132,12 @@ struct CodexFocusCard: View {
                 }
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
     }
 
     private var allowance: some View {
-        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
         let single = self.usage.lanes.count == 1
         return HStack(spacing: 14) {
             CodexAllowanceDial(usage: self.usage)
@@ -151,27 +150,7 @@ struct CodexFocusCard: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, single ? 10 : 14)
-        .background {
-            let dark = self.scheme == .dark
-            shape.fill(dark ? Color(red: 0.075, green: 0.105, blue: 0.2) : Color(red: 0.92, green: 0.95, blue: 1))
-                .overlay {
-                    ZStack {
-                        RadialGradient(
-                            colors: [.indigo.opacity(dark ? 0.54 : 0.24), .clear],
-                            center: .init(x: 0.04, y: 1.15),
-                            startRadius: 3,
-                            endRadius: 180)
-                        RadialGradient(
-                            colors: [.cyan.opacity(dark ? 0.32 : 0.18), .clear],
-                            center: .init(x: 0.92, y: -0.32),
-                            startRadius: 0,
-                            endRadius: 155)
-                    }
-                    .clipShape(shape)
-                }
-                .overlay(shape.strokeBorder(.primary.opacity(0.09), lineWidth: 0.75))
-        }
-        .padding(.horizontal, -6)
+        .background(CodexFocusBackground())
     }
 
     private func legend(_ lane: CodexFocusUsage.Lane, index: Int) -> some View {
@@ -269,5 +248,31 @@ private struct CodexAllowanceDial: View {
                     .rotationEffect(.degrees(360 * fraction))
             }
         }
+    }
+}
+
+struct CodexFocusBackground: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
+        let dark = self.scheme == .dark
+        shape.fill(dark ? Color(red: 0.075, green: 0.105, blue: 0.2) : Color(red: 0.92, green: 0.95, blue: 1))
+            .overlay {
+                ZStack {
+                    RadialGradient(
+                        colors: [.indigo.opacity(dark ? 0.54 : 0.24), .clear],
+                        center: .init(x: 0.04, y: 1.15),
+                        startRadius: 3,
+                        endRadius: 180)
+                    RadialGradient(
+                        colors: [.cyan.opacity(dark ? 0.32 : 0.18), .clear],
+                        center: .init(x: 0.92, y: -0.32),
+                        startRadius: 0,
+                        endRadius: 155)
+                }
+                .clipShape(shape)
+            }
+            .overlay(shape.strokeBorder(.primary.opacity(0.09), lineWidth: 0.75))
     }
 }

@@ -108,6 +108,12 @@ struct CodexFocusTests {
         #expect(CodexSpendTrend.visibleDays(recent) == Array(recent.suffix(7)))
         #expect(CodexSpendTrend.visibleDays([]).isEmpty)
         let active = points[3]
+        let gap = points[4]
+        #expect(CodexSpendTrend.plotDays([gap, active, gap, active, gap]) == [active, gap, active, gap])
+        let zero = CodexSpendTrend.Point(id: "zero", label: "", value: 0, accessibilityValue: "")
+        #expect(CodexSpendTrend.plotDays([gap, zero, active]) == [zero, active])
+        #expect(CodexSpendTrend.plotDays([gap]).isEmpty)
+        #expect(CodexSpendTrend.plotDays([gap, active]).isEmpty)
         #expect(CodexSpendTrend.runIDs([active, active, points[4], active]) == [0, 0, 1, 1])
     }
 
@@ -126,7 +132,7 @@ struct CodexFocusTests {
                 .init(
                     id: String(day),
                     label: String(day + 1),
-                    value: weekly && day < 23 ? nil : Double(value),
+                    value: weekly && day < 24 ? nil : Double(value),
                     accessibilityValue: String(value))
             },
             detailLines: [L("Partial local history · recorded token subtotal"), L("codex_api_estimate_hint")],
@@ -215,6 +221,48 @@ struct CodexFocusTests {
             if let path = ProcessInfo.processInfo.environment["CODEXBAR_FOCUS_RENDER"] {
                 let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
                 try png.write(to: URL(fileURLWithPath: "\(path)-\(variant)-\(scheme).png"))
+            }
+        }
+    }
+
+    @Test(arguments: [0, 3, 14])
+    func `plan usage fits the focus menu for sparse and long histories`(pastWeeks: Int) throws {
+        let reset = self.now.addingTimeInterval(2 * 86400)
+        var entries: [PlanUtilizationHistoryEntry] = []
+        for week in (0..<pastWeeks).reversed() {
+            let end = reset.addingTimeInterval(-604_800 * Double(week + 1))
+            entries.append(.init(
+                capturedAt: end.addingTimeInterval(-3600),
+                usedPercent: Double(35 + week * 17 % 65),
+                resetsAt: end))
+        }
+        for (day, used) in [3.0, 16, 22, 47, 51, 64].enumerated() {
+            entries.append(.init(
+                capturedAt: self.now.addingTimeInterval(Double(day - 5) * 86400),
+                usedPercent: used,
+                resetsAt: reset))
+        }
+        let history = PlanUtilizationSeriesHistory(name: .weekly, windowMinutes: 10080, entries: entries)
+        let upper = QuotaBurndownChartMenuView(
+            provider: .codex, histories: [history], width: 336, referenceDate: self.now, focus: true)
+        #expect(upper.hasSeries)
+        let plan = VStack(spacing: 0) {
+            upper
+            Divider().padding(.horizontal, 16)
+            PlanUtilizationHistoryChartMenuView(
+                provider: .codex, histories: [history], width: 336, referenceDate: self.now, focus: true)
+        }
+        for scheme in [ColorScheme.light, .dark] {
+            let renderer = ImageRenderer(content: plan.frame(width: 336)
+                .background(scheme == .light ? Color(white: 0.96) : Color(white: 0.16))
+                .environment(\.colorScheme, scheme))
+            renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == 672)
+            #expect((540...1040).contains(image.height))
+            if let path = ProcessInfo.processInfo.environment["CODEXBAR_FOCUS_RENDER"] {
+                let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+                try png.write(to: URL(fileURLWithPath: "\(path)-plan-\(pastWeeks)-\(scheme).png"))
             }
         }
     }

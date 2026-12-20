@@ -44,6 +44,7 @@ extension StatusItemController {
             }
         }
 
+        let focus = provider == .codex && self.usesCodexFocus
         // Provider-specific by design: menu burndown targets Codex, Claude, Kiro, and Antigravity quota histories.
         if provider == .codex || provider == .claude || provider == .kiro || provider == .antigravity {
             let burndownView = QuotaBurndownChartMenuView(
@@ -51,7 +52,8 @@ extension StatusItemController {
                 histories: selection.histories,
                 snapshot: snapshot,
                 width: width,
-                tab: tabs.burndown)
+                tab: tabs.burndown,
+                focus: focus)
             if burndownView.hasSeries {
                 self.appendHistoryChart(burndownView, to: submenu, provider: provider, width: width)
                 submenu.addItem(.separator())
@@ -63,7 +65,8 @@ extension StatusItemController {
             histories: selection.histories,
             snapshot: snapshot,
             width: width,
-            tab: tabs.utilization)
+            tab: tabs.utilization,
+            focus: focus)
         self.appendHistoryChart(chartView, to: submenu, provider: provider, width: width)
         return true
     }

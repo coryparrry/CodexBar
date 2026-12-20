@@ -711,8 +711,7 @@ extension StatusItemController {
                         let item = self.makePersistentRefreshItem(
                             title: L(title),
                             menu: captureMenu ?? menu,
-                            width: width,
-                            symbol: focusSymbols ? "arrow.clockwise" : nil)
+                            width: width)
                         menu.addItem(item)
                         self.persistentRefreshItems.add(item)
                         continue

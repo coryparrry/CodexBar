@@ -13,6 +13,13 @@ struct CodexSpendTrend: View {
         return recent.contains { ($0.value ?? 0) > 0 } ? Array(recent) : points
     }
 
+    /// Keep recent gaps on the right so an old measurement cannot look like today's spending.
+    static func plotDays(_ days: [Point]) -> [Point] {
+        let recorded = days.drop { $0.value == nil }
+        guard recorded.dropFirst().contains(where: { $0.value != nil }) else { return [] }
+        return Array(recorded)
+    }
+
     static func runIDs(_ days: [Point]) -> [Int] {
         var run = 0
         return days.map { day in
@@ -23,11 +30,12 @@ struct CodexSpendTrend: View {
 
     var body: some View {
         let days = self.dashboard.currencyCode == nil ? self.dashboard.points : Self.visibleDays(self.dashboard.points)
-        let selected = days.first { $0.id == self.selection }
+        let plotted = Self.plotDays(days)
+        let selected = plotted.first { $0.id == self.selection }
         let title = days.count < self.dashboard.points.count
             ? L("Daily spend · %@", L("7d"))
             : self.dashboard.chartTitle ?? self.dashboard.accessibilityLabel
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 if let summary = selected?.hoverSummary {
                     Text(summary).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
@@ -41,9 +49,9 @@ struct CodexSpendTrend: View {
                 }
             }
             .frame(minHeight: 17)
-            if let peak = days.compactMap(\.value).max(), peak > 0 {
+            if let peak = plotted.compactMap(\.value).max(), peak > 0 {
                 HStack(alignment: .top, spacing: 6) {
-                    self.plot(days)
+                    self.plot(plotted)
                         .chartYScale(domain: 0...peak)
                     if let currency = self.dashboard.currencyCode {
                         Text(UsageFormatter.compactCurrencyString(peak, currencyCode: currency))
@@ -83,7 +91,7 @@ struct CodexSpendTrend: View {
                 }
             }
         }
-        .chartXScale(domain: -0.12...Double(days.count - 1) + 0.12)
+        .chartXScale(domain: 0...Double(max(1, days.count - 1)), range: .plotDimension(padding: 4))
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartOverlay { proxy in
