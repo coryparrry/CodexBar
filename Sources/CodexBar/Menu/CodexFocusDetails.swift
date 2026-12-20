@@ -78,42 +78,29 @@ struct CodexFocusDetails: View {
 
     private func activity(_ dashboard: InlineUsageDashboardModel) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Divider().padding(.bottom, 3)
+            CodexSpendTrend(dashboard: dashboard, costsSpanAccounts: self.costsSpanAccounts)
             if dashboard.codexCostRows.isEmpty {
-                if self.costsSpanAccounts {
-                    Label(L("This Mac"), systemImage: "desktopcomputer")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
                 ForEach(dashboard.kpis.indices, id: \.self) { index in
                     let kpi = dashboard.kpis[index]
                     LabeledContent(kpi.title, value: kpi.value).monospacedDigit()
                 }
             } else {
-                Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 7) {
-                    GridRow {
-                        Text(self.costsSpanAccounts ? L("This Mac") : L("Usage"))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(L("codex_workspaces_estimated_cost_short"))
-                        Text(L("Tokens"))
-                    }
-                    .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 8) {
                     ForEach(dashboard.codexCostRows.indices, id: \.self) { index in
                         let row = dashboard.codexCostRows[index]
-                        GridRow {
-                            Text(row.period).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(row.cost).fontWeight(.semibold)
-                            Text(row.tokens).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(row.period).font(.subheadline).foregroundStyle(.secondary)
+                            Text(row.cost)
+                                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                .minimumScaleFactor(0.78)
+                            Text(L("%@ tokens", row.tokens)).font(.caption).foregroundStyle(.secondary)
                         }
                         .monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)
                     }
                 }
-            }
-            if dashboard.points.contains(where: { ($0.value ?? 0) > 0 }) {
-                InlineUsageDashboardContent.MiniUsageBars(model: dashboard)
-                    .frame(height: 44)
-                    .accessibilityLabel(dashboard.chartTitle ?? dashboard.accessibilityLabel)
             }
             if let previous = dashboard.quotaWindows.dropFirst().first {
                 self.row(
@@ -124,7 +111,7 @@ struct CodexFocusDetails: View {
             }
             self.notes(Self.compactNotes(dashboard.detailLines))
         }
-        .help(([dashboard.chartTitle].compactMap(\.self) + dashboard.detailLines).joined(separator: "\n"))
+        .help(dashboard.detailLines.joined(separator: "\n"))
     }
 
     static func compactNotes(_ lines: [String]) -> [String] {

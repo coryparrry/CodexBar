@@ -94,6 +94,23 @@ struct CodexFocusTests {
         #expect(actions(account: false, incident: true) == [.dashboard, .statusPage])
     }
 
+    @Test
+    func `spending zooms to recent days without losing older or missing data`() {
+        let points = (0..<30).map { day in
+            InlineUsageDashboardModel.Point(
+                id: String(day),
+                label: "",
+                value: day == 3 ? 2 : nil,
+                accessibilityValue: "")
+        }
+        #expect(CodexSpendTrend.visibleDays(points) == points)
+        let recent = points + [.init(id: "30", label: "", value: 7, accessibilityValue: "")]
+        #expect(CodexSpendTrend.visibleDays(recent) == Array(recent.suffix(7)))
+        #expect(CodexSpendTrend.visibleDays([]).isEmpty)
+        let active = points[3]
+        #expect(CodexSpendTrend.runIDs([active, active, points[4], active]) == [0, 0, 1, 1])
+    }
+
     private func details(weekly: Bool) -> UsageMenuCardView.Model {
         let values = [2, 4, 3, 7, 2, 3, 6, 5, 3, 8, 5, 7, 10, 4, 6, 3, 5, 8, 4, 2, 5, 3, 4, 9, 5, 6, 4, 8, 2, 7]
         let dashboard = InlineUsageDashboardModel(
@@ -132,7 +149,7 @@ struct CodexFocusTests {
             percentStyle: .left,
             resetText: nil,
             detailText: nil,
-            detailLeftText: weekly ? "On pace · Runs out in 5d 17h" : "Lasts until reset",
+            detailLeftText: weekly ? "2% in deficit · Runs out in 3d 20h" : "Lasts until reset",
             detailRightText: nil,
             pacePercent: nil,
             paceOnTop: true)
@@ -163,7 +180,7 @@ struct CodexFocusTests {
     func `render the focus card in both appearances`(variant: String) throws {
         let weekly = variant == "weekly"
         let expanded = variant != "summary"
-        let snapshot = weekly ? self.snapshot(self.window(4, minutes: 10080, reset: 583_200)) :
+        let snapshot = weekly ? self.snapshot(self.window(6, minutes: 10080, reset: 583_200)) :
             self.snapshot(self.window(26), self.window(58, minutes: 10080, reset: 240_000))
         let card = CodexFocusCard(
             usage: CodexFocusUsage(snapshot: snapshot, now: self.now),
@@ -181,12 +198,19 @@ struct CodexFocusTests {
             renderer.scale = 2
             let image = try #require(renderer.cgImage)
             #expect(image.width == 672)
+            // ImageRenderer paints unsupported AppKit overlays as a solid yellow warning.
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            let warningPixels = stride(from: 0, to: image.height, by: 12).filter { y in
+                guard let pixel = bitmap.colorAt(x: 86, y: y)?.usingColorSpace(.sRGB) else { return false }
+                return pixel.redComponent > 0.9 && pixel.greenComponent > 0.7 && pixel.blueComponent < 0.45
+            }
+            #expect(warningPixels.isEmpty)
             if weekly {
-                #expect((480...670).contains(image.height))
+                #expect((650...820).contains(image.height))
             } else if expanded {
-                #expect((670...920).contains(image.height))
+                #expect((780...1080).contains(image.height))
             } else {
-                #expect(image.height < 440)
+                #expect(image.height < 490)
             }
             if let path = ProcessInfo.processInfo.environment["CODEXBAR_FOCUS_RENDER"] {
                 let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))

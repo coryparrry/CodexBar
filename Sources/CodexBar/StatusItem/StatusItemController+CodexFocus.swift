@@ -84,7 +84,12 @@ extension StatusItemController {
                 if case .action(_, .about) = $0 { return false }
                 return true
             }
-            self.addActionableSections([.init(entries: entries)], to: menu, width: width, provider: .codex)
+            self.addActionableSections(
+                [.init(entries: entries)],
+                to: menu,
+                width: width,
+                provider: .codex,
+                focusSymbols: true)
         }
     }
 
@@ -103,6 +108,7 @@ extension StatusItemController {
             menu.addItem(self.makeBuyCreditsItem())
         }
         self.addStorageMenuCardSection(to: menu, provider: .codex, width: width)
+        let start = menu.numberOfItems
         if !self.store.planUtilizationHistorySelection(for: .codex).histories.isEmpty {
             self.addUsageHistoryMenuItemIfNeeded(to: menu, provider: .codex, width: width)
         }
@@ -112,11 +118,17 @@ extension StatusItemController {
             context: web,
             addedOpenAIWebItems: false,
             appendSeparator: false)
+        for item in menu.items.dropFirst(start) where item.hasSubmenu {
+            let plan = item.representedObject as? String == "usageHistorySubmenu"
+            item.image = NSImage(
+                systemSymbolName: plan ? "gauge.with.dots.needle.50percent" : "chart.xyaxis.line",
+                accessibilityDescription: nil)
+        }
         let descriptor = self.makeMenuDescriptor(provider: .codex, includeContextualActions: true)
         let actions = descriptor.codexFocusActions(
             needsAccount: model == nil || model?.subtitleStyle == .error || self.store.snapshot(for: .codex) == nil,
             hasIncident: self.store.status(for: .codex).map { $0.indicator != .none } ?? false)
-        self.addActionableSections(actions, to: menu, width: width, provider: .codex)
+        self.addActionableSections(actions, to: menu, width: width, provider: .codex, focusSymbols: true)
         if menu.items.last?.isSeparatorItem == false {
             menu.addItem(.separator())
         }
@@ -141,6 +153,19 @@ extension MenuDescriptor {
             }
             guard entries.contains(where: \.isActionable) else { return nil }
             return Section(entries: entries)
+        }
+    }
+}
+
+extension MenuDescriptor.MenuAction {
+    var codexFocusSymbol: String? {
+        switch self {
+        case .dashboard: "arrow.up.right.square"
+        case .settings: "gearshape"
+        case .quit: "power"
+        case .statusPage: "waveform.path.ecg"
+        case .addCodexAccount: "person.badge.plus"
+        default: nil
         }
     }
 }

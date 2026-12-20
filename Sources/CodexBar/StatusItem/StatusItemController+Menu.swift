@@ -687,7 +687,8 @@ extension StatusItemController {
         to menu: NSMenu,
         width: CGFloat,
         provider: UsageProvider?,
-        captureMenu: NSMenu? = nil)
+        captureMenu: NSMenu? = nil,
+        focusSymbols: Bool = false)
     {
         let actionableSections = sections.filter { section in section.entries.contains(where: \ .isActionable) }
         for (index, section) in actionableSections.enumerated() {
@@ -710,7 +711,8 @@ extension StatusItemController {
                         let item = self.makePersistentRefreshItem(
                             title: L(title),
                             menu: captureMenu ?? menu,
-                            width: width)
+                            width: width,
+                            symbol: focusSymbols ? "arrow.clockwise" : nil)
                         menu.addItem(item)
                         self.persistentRefreshItems.add(item)
                         continue
@@ -732,7 +734,7 @@ extension StatusItemController {
                         item.keyEquivalent = key
                         item.keyEquivalentModifierMask = [.command]
                     }
-                    if let iconName = action.systemImageName,
+                    if let iconName = (focusSymbols ? action.codexFocusSymbol : nil) ?? action.systemImageName,
                        let image = NSImage(systemSymbolName: iconName, accessibilityDescription: nil)
                     {
                         image.isTemplate = true

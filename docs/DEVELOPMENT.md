@@ -29,13 +29,18 @@ read_when:
 ### Usage menu design and verification plan
 
 The Mac app registers Codex focus as its default. With Codex enabled, `StatusItemController+CodexFocus.swift`
-uses one text-only status item and `Menu/CodexFocusUsage.swift` draws the remaining quotas.
+uses one text-only status item. `Menu/CodexFocusUsage.swift` puts a single remaining percentage inside
+a dial, or labels both rings separately when the session and weekly quotas are active.
+Native history and command rows use SF Symbols only in the focus layout.
 The session takes priority unless weekly usage blocks it. Weekly and then local monthly quotas
 can supply a missing session. An em dash means there is no current value.
 For a local Codex account, the header and pace labels reuse the redacted menu model.
 `Menu/CodexFocusDetails.swift` reads the same inline dashboard as the full card, including its
 currency, history period and coverage notes. Totals shared across accounts carry the **This Mac** label.
 The Codex rows in `Menu/InlineUsageDashboardContent.swift` pair cost and token totals by period.
+`Menu/CodexSpendTrend.swift` plots the last seven days when any of them have spending, otherwise
+it keeps the full period. The period totals below the graph always retain their own labels.
+Check sparse history for gaps, hover values and a readable scale in both appearances.
 Use today’s session tokens even when the latest active day was earlier. Keep lower bounds visible
 and preserve the full history notes on hover. Hide zero balances unless they carry a warning or reset detail.
 Show Buy Credits only for eligible accounts with a balance or an exhausted allowance. The main card

@@ -70,12 +70,16 @@ struct CodexFocusCard: View {
     var details: UsageMenuCardView.Model?
     var hasCostHistory = false
     var costsSpanAccounts = false
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
+                    if let icon = ProviderBrandIcon.image(for: .codex) {
+                        Image(nsImage: icon).accessibilityHidden(true)
+                    }
                     Text(ProviderDescriptorRegistry.descriptor(for: .codex).metadata.displayName)
                         .font(.system(size: 17, weight: .semibold))
                         .fixedSize()
@@ -103,14 +107,7 @@ struct CodexFocusCard: View {
                 Text(L("No data available")).foregroundStyle(.secondary)
             }
             if !self.usage.lanes.isEmpty {
-                HStack(spacing: 18) {
-                    self.rings
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(self.usage.lanes.indices, id: \.self) { index in
-                            self.legend(self.usage.lanes[index], index: index)
-                        }
-                    }
-                }
+                self.allowance
             }
             if let details {
                 CodexFocusDetails(
@@ -140,46 +137,62 @@ struct CodexFocusCard: View {
         .padding(.vertical, 12)
     }
 
-    private var rings: some View {
-        ZStack {
-            ForEach(self.usage.lanes.indices, id: \.self) { index in
-                let lane = self.usage.lanes[index]
-                let stroke = StrokeStyle(lineWidth: self.usage.lanes.count == 1 ? 6 : 9, lineCap: .round)
-                ZStack {
-                    Circle().stroke(lane.color.opacity(0.16), style: stroke)
-                    if lane.remaining > 0 {
-                        Circle().trim(from: 0, to: lane.remaining / 100)
-                            .stroke(lane.color.gradient, style: stroke)
-                            .rotationEffect(.degrees(-90))
-                    }
+    private var allowance: some View {
+        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
+        let single = self.usage.lanes.count == 1
+        return HStack(spacing: 14) {
+            CodexAllowanceDial(usage: self.usage)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(self.usage.lanes.indices, id: \.self) { index in
+                    self.legend(self.usage.lanes[index], index: index)
                 }
-                .padding(CGFloat(index) * 13 + 5)
             }
-            if let icon = ProviderBrandIcon.image(for: .codex) {
-                Image(nsImage: icon).resizable().scaledToFit().frame(width: 30, height: 30)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(width: self.ringSize, height: self.ringSize)
-        .accessibilityHidden(true)
-    }
-
-    private var ringSize: CGFloat {
-        self.usage.lanes.count == 1 ? 70 : 94
+        .padding(.horizontal, 12)
+        .padding(.vertical, single ? 10 : 14)
+        .background {
+            let dark = self.scheme == .dark
+            shape.fill(dark ? Color(red: 0.075, green: 0.105, blue: 0.2) : Color(red: 0.92, green: 0.95, blue: 1))
+                .overlay {
+                    ZStack {
+                        RadialGradient(
+                            colors: [.indigo.opacity(dark ? 0.54 : 0.24), .clear],
+                            center: .init(x: 0.04, y: 1.15),
+                            startRadius: 3,
+                            endRadius: 180)
+                        RadialGradient(
+                            colors: [.cyan.opacity(dark ? 0.32 : 0.18), .clear],
+                            center: .init(x: 0.92, y: -0.32),
+                            startRadius: 0,
+                            endRadius: 155)
+                    }
+                    .clipShape(shape)
+                }
+                .overlay(shape.strokeBorder(.primary.opacity(0.09), lineWidth: 0.75))
+        }
+        .padding(.horizontal, -6)
     }
 
     private func legend(_ lane: CodexFocusUsage.Lane, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        let single = self.usage.lanes.count == 1
+        let value = UsageFormatter.percentText(lane.remaining, suffix: L("usage_percent_suffix_left"))
+        return VStack(alignment: .leading, spacing: single ? 5 : 2) {
             HStack(spacing: 6) {
-                Image(systemName: self.differentiate && index == 1 ? "square.fill" : "circle.fill")
-                    .font(.system(size: 8)).foregroundStyle(lane.color).accessibilityHidden(true)
-                Text(lane.label).fontWeight(.medium)
-                Spacer(minLength: 0)
-                Text(UsageFormatter.percentText(lane.remaining, suffix: L("usage_percent_suffix_left")))
-                    .font(.system(.headline, design: .rounded)).monospacedDigit()
+                if !single {
+                    Image(systemName: self.differentiate && index == 1 ? "square.fill" : "circle.fill")
+                        .font(.system(size: 8)).foregroundStyle(lane.color).accessibilityHidden(true)
+                }
+                Text(lane.label).font(single ? .title3.bold() : .headline)
+                    .accessibilityValue(single ? value : "")
+                if !single {
+                    Spacer(minLength: 0)
+                    Text(value).font(.system(.headline, design: .rounded)).monospacedDigit()
+                }
             }
             if let reset = UsageFormatter.resetLine(for: lane.window, style: self.resetStyle, now: self.now) {
-                Text(reset).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-                    .padding(.leading, 14)
+                Label(reset, systemImage: "clock")
+                    .font(.subheadline).monospacedDigit()
             }
             if let metric = self.details?.metrics.first(where: { $0.id == lane.metricID }) {
                 let notes = [
@@ -189,11 +202,72 @@ struct CodexFocusCard: View {
                 ].compactMap(\.self).filter { !$0.isEmpty }
                 if !notes.isEmpty {
                     Text(notes.joined(separator: " · ")).font(.footnote).monospacedDigit()
+                        .foregroundStyle(.primary.opacity(0.82))
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.leading, 14)
                 }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct CodexAllowanceDial: View {
+    let usage: CodexFocusUsage
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let single = self.usage.lanes.count == 1
+        ZStack {
+            Canvas { context, size in
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                context.translateBy(x: center.x, y: center.y)
+                for tick in 0..<60 {
+                    let major = tick.isMultiple(of: 5)
+                    let mark = CGRect(x: -0.5, y: -center.y, width: 1, height: major ? 4 : 2)
+                    context.fill(Path(mark), with: .color(.primary.opacity(major ? 0.55 : 0.22)))
+                    context.rotate(by: .degrees(6))
+                }
+            }
+            ForEach(self.usage.lanes.indices, id: \.self) { index in
+                self.arc(self.usage.lanes[index], single: single)
+                    .padding(CGFloat(index) * 11 + 11)
+            }
+            if single {
+                VStack(spacing: -1) {
+                    Text(self.usage.title).font(.system(size: 22, weight: .bold, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                    Text(L("usage_percent_suffix_left")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                }
+                .frame(width: 58)
+            } else if let icon = ProviderBrandIcon.image(for: .codex) {
+                Image(nsImage: icon)
+            }
+        }
+        .frame(width: 98, height: 98)
+        .accessibilityHidden(true)
+    }
+
+    private func arc(_ lane: CodexFocusUsage.Lane, single: Bool) -> some View {
+        let stroke = StrokeStyle(lineWidth: single ? 8 : 7, lineCap: .round)
+        let end = self.scheme == .dark ? Color.mint : Color.teal
+        let colors = single ? [Color.indigo, .blue, .cyan, end] : [lane.color.opacity(0.65), lane.color]
+        let fraction = lane.remaining / 100
+        return ZStack {
+            Circle().stroke(.primary.opacity(0.1), style: stroke)
+            if fraction > 0 {
+                Circle().trim(from: 0, to: fraction)
+                    .stroke(AngularGradient(
+                        colors: colors,
+                        center: .center,
+                        startAngle: .zero,
+                        endAngle: .degrees(360 * fraction)), style: stroke)
+                    .rotationEffect(.degrees(-90))
+                    .shadow(color: lane.color.opacity(0.24), radius: 3)
+                Circle().fill(.white).frame(width: 4, height: 4)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .offset(y: -2)
+                    .rotationEffect(.degrees(360 * fraction))
+            }
+        }
     }
 }

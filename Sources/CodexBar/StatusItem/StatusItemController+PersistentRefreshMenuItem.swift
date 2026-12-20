@@ -5,11 +5,11 @@ extension StatusItemController {
         item.representedObject as? String == Self.persistentRefreshMenuItemID
     }
 
-    func makePersistentRefreshItem(title: String, menu: NSMenu, width: CGFloat) -> NSMenuItem {
+    func makePersistentRefreshItem(title: String, menu: NSMenu, width: CGFloat, symbol: String? = nil) -> NSMenuItem {
         let metrics = PersistentRefreshRowMetrics.defaults
         let view = PersistentRefreshMenuView(
             title: title,
-            systemImageName: nil,
+            systemImageName: symbol,
             shortcutText: PersistentRefreshMenuView.shortcutText,
             onClick: { [weak self, weak menu] in
                 guard let self, let menu else { return }
