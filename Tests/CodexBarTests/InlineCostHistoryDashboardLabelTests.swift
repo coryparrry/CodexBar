@@ -416,7 +416,7 @@ struct InlineCostHistoryDashboardLabelTests {
         let now = Date(timeIntervalSince1970: 1_700_179_200)
         let metadata = try #require(ProviderDefaults.metadata[.codex])
         let tokenSnapshot = CostUsageTokenSnapshot(
-            sessionTokens: 275,
+            sessionTokens: 150,
             sessionCostUSD: 0.25,
             last30DaysTokens: 425,
             last30DaysCostUSD: 0.37,
@@ -462,6 +462,7 @@ struct InlineCostHistoryDashboardLabelTests {
 
         let dashboard = try #require(model.inlineUsageDashboard)
         #expect(dashboard.currencyCode == "USD")
+        #expect(dashboard.codexCostRows.first?.tokens == "150") // Today differs from the latest daily entry.
         #expect(dashboard.accessibilityLabel == "Codex: 30d cost")
         #expect(dashboard.kpis.map(\.title) == [
             "Today",
@@ -740,6 +741,11 @@ extension InlineCostHistoryDashboardLabelTests {
             now: now))
 
         let dashboard = try #require(model.inlineUsageDashboard)
+        #expect(dashboard.codexCostRows == [
+            .init(period: "Today", cost: "$10.00", tokens: "1K"),
+            .init(period: "Est. Window", cost: "$10.00", tokens: "1K"),
+            .init(period: "Last 30 days", cost: "$14.00", tokens: "1.4K"),
+        ])
         #expect(dashboard.kpis.map(\.title) == [
             "Today",
             "Est. Current window",

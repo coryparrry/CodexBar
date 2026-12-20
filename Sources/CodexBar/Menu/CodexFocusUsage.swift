@@ -73,7 +73,7 @@ struct CodexFocusCard: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 15) {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
                     Text(ProviderDescriptorRegistry.descriptor(for: .codex).metadata.displayName)
@@ -144,7 +144,7 @@ struct CodexFocusCard: View {
         ZStack {
             ForEach(self.usage.lanes.indices, id: \.self) { index in
                 let lane = self.usage.lanes[index]
-                let stroke = StrokeStyle(lineWidth: 9, lineCap: .round)
+                let stroke = StrokeStyle(lineWidth: self.usage.lanes.count == 1 ? 6 : 9, lineCap: .round)
                 ZStack {
                     Circle().stroke(lane.color.opacity(0.16), style: stroke)
                     if lane.remaining > 0 {
@@ -159,8 +159,12 @@ struct CodexFocusCard: View {
                 Image(nsImage: icon).resizable().scaledToFit().frame(width: 30, height: 30)
             }
         }
-        .frame(width: 98, height: 98)
+        .frame(width: self.ringSize, height: self.ringSize)
         .accessibilityHidden(true)
+    }
+
+    private var ringSize: CGFloat {
+        self.usage.lanes.count == 1 ? 70 : 94
     }
 
     private func legend(_ lane: CodexFocusUsage.Lane, index: Int) -> some View {

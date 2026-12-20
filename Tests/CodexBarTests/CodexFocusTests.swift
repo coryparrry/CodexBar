@@ -94,7 +94,7 @@ struct CodexFocusTests {
         #expect(actions(account: false, incident: true) == [.dashboard, .statusPage])
     }
 
-    private func details() -> UsageMenuCardView.Model {
+    private func details(weekly: Bool) -> UsageMenuCardView.Model {
         let values = [2, 4, 3, 7, 2, 3, 6, 5, 3, 8, 5, 7, 10, 4, 6, 3, 5, 8, 4, 2, 5, 3, 4, 9, 5, 6, 4, 8, 2, 7]
         let dashboard = InlineUsageDashboardModel(
             accessibilityLabel: "Codex usage",
@@ -106,10 +106,19 @@ struct CodexFocusTests {
                 .init(title: "30-day tokens", value: "18.4M", emphasis: false),
             ],
             points: values.enumerated().map { day, value in
-                .init(id: String(day), label: String(day + 1), value: Double(value), accessibilityValue: String(value))
+                .init(
+                    id: String(day),
+                    label: String(day + 1),
+                    value: weekly && day < 23 ? nil : Double(value),
+                    accessibilityValue: String(value))
             },
-            detailLines: ["Estimated from local Codex logs."],
-            quotaWindows: [
+            detailLines: [L("Partial local history · recorded token subtotal"), L("codex_api_estimate_hint")],
+            codexCostRows: [
+                .init(period: "Today", cost: "$14.46", tokens: "25M"),
+                .init(period: "Est. Window", cost: "≥ $14.46", tokens: "≥ 25M"),
+                .init(period: "Last 30 days", cost: "$856.80", tokens: "1.6B"),
+            ],
+            quotaWindows: weekly ? [] : [
                 .init(id: "current", title: "Current window", range: "Dec 16 – Dec 23", value: "$28 · 3.6M"),
                 .init(id: "previous", title: "Previous window", range: "Dec 9 – Dec 16", value: "$37 · 4.2M"),
             ],
@@ -117,13 +126,13 @@ struct CodexFocusTests {
             currencyCode: "USD",
             chartTitle: "Daily spend · 30 days")
         let metric = UsageMenuCardView.Model.Metric(
-            id: "primary",
+            id: weekly ? "secondary" : "primary",
             title: "Session",
             percent: 74,
             percentStyle: .left,
             resetText: nil,
             detailText: nil,
-            detailLeftText: "Lasts until reset",
+            detailLeftText: weekly ? "On pace · Runs out in 5d 17h" : "Lasts until reset",
             detailRightText: nil,
             pacePercent: nil,
             paceOnTop: true)
@@ -133,13 +142,13 @@ struct CodexFocusTests {
             email: "alex@example.com",
             subtitleText: "Updated just now",
             subtitleStyle: .info,
-            planText: "Pro",
+            planText: "Pro Lite",
             metrics: [metric],
             usageNotes: [],
             openAIAPIUsage: nil,
             inlineUsageDashboard: dashboard,
-            creditsText: "320 remaining",
-            creditsRemaining: 320,
+            creditsText: weekly ? "0 left" : "320 remaining",
+            creditsRemaining: weekly ? 0 : 320,
             creditsProgressPercent: nil,
             creditsScaleText: nil,
             creditsHintText: nil,
@@ -150,9 +159,12 @@ struct CodexFocusTests {
             progressColor: .teal)
     }
 
-    @Test(arguments: [false, true])
-    func `render the focus card in both appearances`(expanded: Bool) throws {
-        let snapshot = self.snapshot(self.window(26), self.window(58, minutes: 10080, reset: 240_000))
+    @Test(arguments: ["summary", "details", "weekly"])
+    func `render the focus card in both appearances`(variant: String) throws {
+        let weekly = variant == "weekly"
+        let expanded = variant != "summary"
+        let snapshot = weekly ? self.snapshot(self.window(4, minutes: 10080, reset: 583_200)) :
+            self.snapshot(self.window(26), self.window(58, minutes: 10080, reset: 240_000))
         let card = CodexFocusCard(
             usage: CodexFocusUsage(snapshot: snapshot, now: self.now),
             status: "Updated just now",
@@ -160,7 +172,7 @@ struct CodexFocusTests {
             recent: [],
             resetStyle: .countdown,
             now: self.now,
-            details: expanded ? self.details() : nil,
+            details: expanded ? self.details(weekly: weekly) : nil,
             costsSpanAccounts: expanded)
         for scheme in [ColorScheme.light, .dark] {
             let renderer = ImageRenderer(content: card.frame(width: 336)
@@ -169,14 +181,15 @@ struct CodexFocusTests {
             renderer.scale = 2
             let image = try #require(renderer.cgImage)
             #expect(image.width == 672)
-            if expanded {
-                #expect((900...1080).contains(image.height))
+            if weekly {
+                #expect((480...670).contains(image.height))
+            } else if expanded {
+                #expect((670...920).contains(image.height))
             } else {
                 #expect(image.height < 440)
             }
             if let path = ProcessInfo.processInfo.environment["CODEXBAR_FOCUS_RENDER"] {
                 let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
-                let variant = expanded ? "details" : "summary"
                 try png.write(to: URL(fileURLWithPath: "\(path)-\(variant)-\(scheme).png"))
             }
         }

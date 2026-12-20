@@ -47,12 +47,14 @@ struct CodexFocusDetails: View {
                 paceVisible: self.model.detailPaceVisible)
         }
         let metrics = self.additionalMetrics
-        if !metrics.isEmpty || self.model.creditsText != nil || self.model.limitResetCredits != nil ||
+        let hideCredits = self.model.creditsRemaining == 0 && self.model.creditsHintText?.isEmpty != false
+        let credits = hideCredits ? nil : self.model.creditsText
+        if !metrics.isEmpty || credits != nil || self.model.limitResetCredits != nil ||
             self.model.providerCost != nil
         {
             VStack(alignment: .leading, spacing: 10) {
                 Divider()
-                if let credits = self.model.creditsText {
+                if let credits {
                     self.row("creditcard", label: L("Credits"), value: credits, note: self.model.creditsHintText)
                 }
                 if let reset = self.model.limitResetCredits {
@@ -75,38 +77,44 @@ struct CodexFocusDetails: View {
     }
 
     private func activity(_ dashboard: InlineUsageDashboardModel) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text(dashboard.chartTitle ?? dashboard.accessibilityLabel).font(.headline)
-                Spacer(minLength: 4)
+        VStack(alignment: .leading, spacing: 8) {
+            Divider().padding(.bottom, 3)
+            if dashboard.codexCostRows.isEmpty {
                 if self.costsSpanAccounts {
                     Label(L("This Mac"), systemImage: "desktopcomputer")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(stride(from: 0, to: dashboard.kpis.count, by: 2)), id: \.self) { start in
-                    HStack(alignment: .top, spacing: 12) {
-                        ForEach(start..<min(start + 2, dashboard.kpis.count), id: \.self) { index in
-                            let kpi = dashboard.kpis[index]
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(kpi.title).font(.subheadline).foregroundStyle(.secondary)
-                                Text(kpi.value)
-                                    .font(.system(index < 2 ? .title2 : .body, design: .rounded, weight: .semibold))
-                                    .monospacedDigit()
-                            }
+                ForEach(dashboard.kpis.indices, id: \.self) { index in
+                    let kpi = dashboard.kpis[index]
+                    LabeledContent(kpi.title, value: kpi.value).monospacedDigit()
+                }
+            } else {
+                Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 7) {
+                    GridRow {
+                        Text(self.costsSpanAccounts ? L("This Mac") : L("Usage"))
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityElement(children: .combine)
+                        Text(L("codex_workspaces_estimated_cost_short"))
+                        Text(L("Tokens"))
+                    }
+                    .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    ForEach(dashboard.codexCostRows.indices, id: \.self) { index in
+                        let row = dashboard.codexCostRows[index]
+                        GridRow {
+                            Text(row.period).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(row.cost).fontWeight(.semibold)
+                            Text(row.tokens).foregroundStyle(.secondary)
                         }
+                        .monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
                     }
                 }
-                if dashboard.points.contains(where: { ($0.value ?? 0) > 0 }) {
-                    InlineUsageDashboardContent.MiniUsageBars(model: dashboard)
-                        .frame(height: 58)
-                }
             }
-            .padding(12)
-            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            if dashboard.points.contains(where: { ($0.value ?? 0) > 0 }) {
+                InlineUsageDashboardContent.MiniUsageBars(model: dashboard)
+                    .frame(height: 44)
+                    .accessibilityLabel(dashboard.chartTitle ?? dashboard.accessibilityLabel)
+            }
             if let previous = dashboard.quotaWindows.dropFirst().first {
                 self.row(
                     "clock.arrow.circlepath",
@@ -114,7 +122,21 @@ struct CodexFocusDetails: View {
                     value: previous.value,
                     note: [previous.range, previous.note].compactMap(\.self).joined(separator: " · "))
             }
-            self.notes(dashboard.detailLines)
+            self.notes(Self.compactNotes(dashboard.detailLines))
+        }
+        .help(([dashboard.chartTitle].compactMap(\.self) + dashboard.detailLines).joined(separator: "\n"))
+    }
+
+    static func compactNotes(_ lines: [String]) -> [String] {
+        let partial = L("Partial local history · recorded token subtotal")
+        let estimate = L("codex_api_estimate_hint")
+        return lines.compactMap { line in
+            if line == partial, lines.contains(estimate) { return nil }
+            if line == estimate {
+                let source = L("codex_workspaces_estimated_local_logs")
+                return lines.contains(partial) ? L("codex_workspaces_partial_data") + " · " + source : source
+            }
+            return line
         }
     }
 

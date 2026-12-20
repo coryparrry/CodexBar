@@ -22,6 +22,12 @@ struct InlineUsageDashboardModel: Equatable {
         }
     }
 
+    struct CostRow: Equatable {
+        let period: String
+        let cost: String
+        let tokens: String
+    }
+
     struct KPI: Equatable {
         let title: String
         let value: String
@@ -56,6 +62,7 @@ struct InlineUsageDashboardModel: Equatable {
     let kpis: [KPI]
     let points: [Point]
     let detailLines: [String]
+    var codexCostRows: [CostRow] = []
     /// Codex/Claude weekly quota windows, newest first. Empty for other cost dashboards.
     var quotaWindows: [QuotaWindow] = []
     /// Provider branding color used to fill the mini usage bars. When nil the bars fall back to a
@@ -306,6 +313,15 @@ extension UsageMenuCardView.Model {
             title: tokenHistoryTitle,
             value: (snapshot.last30DaysTokens.map(UsageFormatter.tokenCountString) ?? "—") + historySuffix,
             emphasis: false)
+        var rows: [InlineUsageDashboardModel.CostRow] = []
+        if input.provider == .codex, snapshot.last30DaysRequests == nil {
+            // Latest daily activity may precede today. Pair costs with tokens from the same period.
+            let tokens = usesLatestPrimary ? latest?.totalTokens : snapshot.sessionTokens
+            rows.append(.init(
+                period: todayKPI.title,
+                cost: todayKPI.value,
+                tokens: (tokens.map(UsageFormatter.tokenCountString) ?? "—") + primarySuffix))
+        }
         var kpis: [InlineUsageDashboardModel.KPI]
         if let requests = snapshot.last30DaysRequests {
             let count = UsageFormatter.tokenCountString(requests)
@@ -328,11 +344,20 @@ extension UsageMenuCardView.Model {
                     value: Self.quotaMetricValue(
                         week.totalTokens.map(UsageFormatter.tokenCountString), complete: week.tokensAreComplete),
                     emphasis: false)
+                if !rows.isEmpty {
+                    rows.append(.init(
+                        period: week.boundariesAreEstimated ? L("Estimated: %@", L("Window")) : title,
+                        cost: weekCost.value,
+                        tokens: weekTokens.value))
+                }
                 kpis = [todayKPI, weekCost, latestTokens, weekTokens]
                 if historyDays > 7 { kpis += [historyCost, historyTokens] }
             } else {
                 kpis = [todayKPI, historyCost, latestTokens, historyTokens]
             }
+        }
+        if !rows.isEmpty, historyDays > 1 || explicitLabel != nil, kpis.contains(historyCost) {
+            rows.append(.init(period: period, cost: historyCost.value, tokens: historyTokens.value))
         }
         // Provider-specific by design: Cursor separates metered billing from its local token estimate.
         if input.provider == .cursor, let meteredCostUSD = snapshot.meteredCostUSD {
@@ -349,6 +374,7 @@ extension UsageMenuCardView.Model {
             kpis: kpis,
             points: points,
             detailLines: details,
+            codexCostRows: rows,
             quotaWindows: weeks.map {
                 Self.quotaWindowRow(
                     week: $0,

@@ -35,16 +35,19 @@ can supply a missing session. An em dash means there is no current value.
 For a local Codex account, the header and pace labels reuse the redacted menu model.
 `Menu/CodexFocusDetails.swift` reads the same inline dashboard as the full card, including its
 currency, history period and coverage notes. Totals shared across accounts carry the **This Mac** label.
-Credits, reset credits and extra quotas appear only when the model supplies them. The main card
+The Codex rows in `Menu/InlineUsageDashboardContent.swift` pair cost and token totals by period.
+Use today’s session tokens even when the latest active day was earlier. Keep lower bounds visible
+and preserve the full history notes on hover. Hide zero balances unless they carry a warning or reset detail.
+Show Buy Credits only for eligible accounts with a balance or an exhausted allowance. The main card
 includes pacing, quota notes and the previous active window when available. When daily history
 is missing, keep available cost totals readable inline. The focus controller places the account
 switcher, dashboard, eligible credit purchases and individual history charts directly on the
 main menu. It shows one account at a time, even with stacked cards selected in the full layout.
 Fleet-only snapshots must never inherit this Mac’s account or spending data.
 
-The render test below produces both compact and detailed fixtures in light and dark appearances.
-Check previous-window labels, cost fallback, incident actions and account setup. Verify native
-chart navigation and account switching separately in a running app.
+The render test below produces compact, weekly-only and detailed fixtures in light and dark appearances.
+Check weekly-only height, long window titles, previous-window labels, cost fallback, incident actions
+and account setup. Verify native chart navigation and account switching separately in a running app.
 
 Turn off **Settings → Menu Bar → Codex focus** to restore the saved full layout and provider controls.
 

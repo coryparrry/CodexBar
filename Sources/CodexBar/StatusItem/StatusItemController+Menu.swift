@@ -623,7 +623,8 @@ extension StatusItemController {
         to menu: NSMenu,
         currentProvider: UsageProvider,
         context: OpenAIWebContext,
-        addedOpenAIWebItems: Bool)
+        addedOpenAIWebItems: Bool,
+        appendSeparator: Bool = true)
     {
         guard context.hasOpenAIWebMenuItems else { return }
         if !addedOpenAIWebItems {
@@ -641,7 +642,7 @@ extension StatusItemController {
                 self.addCostHistorySubmenu(to: menu, provider: currentProvider)
             }
         }
-        if menu.items.last?.isSeparatorItem != true {
+        if appendSeparator, menu.items.last?.isSeparatorItem != true {
             menu.addItem(.separator())
         }
     }

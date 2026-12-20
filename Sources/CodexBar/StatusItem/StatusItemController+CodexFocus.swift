@@ -69,7 +69,12 @@ extension StatusItemController {
                 width: width))
             menu.addItem(.separator())
             if let web {
-                self.addCodexFocusControls(to: menu, width: width, model: model, web: web)
+                self.addCodexFocusControls(
+                    to: menu,
+                    width: width,
+                    model: model,
+                    web: web,
+                    exhausted: usage.lanes.first?.remaining == 0)
             }
             let meta = MenuDescriptor.metaSection(
                 updateReady: self.updater.updateStatus.isUpdateReady,
@@ -87,13 +92,14 @@ extension StatusItemController {
         to menu: NSMenu,
         width: CGFloat,
         model: UsageMenuCardView.Model?,
-        web: OpenAIWebContext)
+        web: OpenAIWebContext,
+        exhausted: Bool)
     {
         // Keep a single account's summary visible, even when the full menu uses stacked cards.
         if let display = self.codexAccountMenuDisplay(for: .codex) {
             self.addSwitcher(self.makeCodexAccountSwitcherView(display: display, menu: menu, width: width), to: menu)
         }
-        if web.canShowBuyCredits {
+        if web.canShowBuyCredits, exhausted || (model?.creditsRemaining ?? 0) > 0 {
             menu.addItem(self.makeBuyCreditsItem())
         }
         self.addStorageMenuCardSection(to: menu, provider: .codex, width: width)
@@ -104,7 +110,8 @@ extension StatusItemController {
             to: menu,
             currentProvider: .codex,
             context: web,
-            addedOpenAIWebItems: false)
+            addedOpenAIWebItems: false,
+            appendSeparator: false)
         let descriptor = self.makeMenuDescriptor(provider: .codex, includeContextualActions: true)
         let actions = descriptor.codexFocusActions(
             needsAccount: model == nil || model?.subtitleStyle == .error || self.store.snapshot(for: .codex) == nil,
