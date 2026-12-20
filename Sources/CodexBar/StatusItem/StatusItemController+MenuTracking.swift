@@ -217,6 +217,12 @@ extension StatusItemController {
 
     func refreshMenuForOpenIfNeeded(_ menu: NSMenu, provider: UsageProvider?) {
         self.menuSession.clearNextOpenDeferral(ObjectIdentifier(menu))
+        // Re-evaluate time-bound quotas on open, even without a new fetch.
+        if self.usesCodexFocus || menu.items.first?.representedObject as? String == "codexFocus" {
+            self.populateMenu(menu, provider: provider)
+            self.markMenuFresh(menu)
+            return
+        }
         let weeklyOrderChanged = self.weeklyMenuOrderChanged(in: menu)
         guard weeklyOrderChanged || self.menuNeedsRefresh(menu) else { return }
         if !weeklyOrderChanged, self.canPreserveStaleMenuContentForInstantOpen(menu) {

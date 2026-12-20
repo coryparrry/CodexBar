@@ -478,6 +478,8 @@
 "automatic" = "Otomatik";
 
 /* Display Pane */
+"codex_focus_title" = "Codex odağı";
+"codex_focus_detail" = "Menü çubuğunda yalnızca kalan Codex yüzdesini gösterin. Tam menü için kapatın.";
 "menu_bar_style_title" = "Menü çubuğu stili";
 "menu_bar_inactive_display_contrast_title" = "Etkin olmayan ekranlarda görünürlüğü artır";
 "menu_bar_inactive_display_contrast_subtitle" = "Simge ve ölçümün diğer ekranlarda okunabilir kalması için yüksek kontrastlı işleme kullanır.";

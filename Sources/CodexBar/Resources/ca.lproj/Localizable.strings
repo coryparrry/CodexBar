@@ -455,6 +455,8 @@
 "automatic" = "Automàtic";
 
 /* Display Pane */
+"codex_focus_title" = "Focus en Codex";
+"codex_focus_detail" = "Mostra només el percentatge restant de Codex a la barra de menús. Desactiva-ho per veure el menú complet.";
 "menu_bar_style_title" = "Estil de la barra de menús";
 "menu_bar_inactive_display_contrast_title" = "Millora la visibilitat a les pantalles inactives";
 "menu_bar_inactive_display_contrast_subtitle" = "Utilitza una representació d'alt contrast perquè la icona i la mètrica siguin llegibles a les altres pantalles.";

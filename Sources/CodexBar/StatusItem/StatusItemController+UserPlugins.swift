@@ -5,7 +5,7 @@ import SwiftUI
 
 extension StatusItemController {
     var shouldMergeIcons: Bool {
-        self.settings.mergeIcons && (
+        self.usesCodexFocus || self.settings.mergeIcons && (
             self.store.enabledProvidersForDisplay().count > 1 ||
                 !self.topLevelUserProviderPlugins().isEmpty)
     }
@@ -21,6 +21,7 @@ extension StatusItemController {
     }
 
     func switcherProviderIDs(enabledFirstPartyProviders: [UsageProvider]) -> [ProviderInstanceID] {
+        if self.usesCodexFocus { return [.codex] }
         let providers = enabledFirstPartyProviders.map(\.instanceID) + self.topLevelUserProviderPlugins()
             .map(\.manifest.id)
         return self.settings.providersSortedByWeeklyReset

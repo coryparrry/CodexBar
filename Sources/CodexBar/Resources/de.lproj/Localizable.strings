@@ -470,6 +470,8 @@
 "automatic" = "Automatisch";
 
 /* Display Pane */
+"codex_focus_title" = "Codex-Fokus";
+"codex_focus_detail" = "Nur den verbleibenden Codex-Prozentsatz in der Menüleiste anzeigen. Für das vollständige Menü deaktivieren.";
 "menu_bar_style_title" = "Menüleistenstil";
 "menu_bar_inactive_display_contrast_title" = "Sichtbarkeit auf inaktiven Displays verbessern";
 "menu_bar_inactive_display_contrast_subtitle" = "Verwendet eine kontrastreiche Darstellung, damit Symbol und Messwert auf anderen Displays lesbar bleiben.";

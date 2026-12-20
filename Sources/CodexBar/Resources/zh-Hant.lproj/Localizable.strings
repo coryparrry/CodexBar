@@ -471,6 +471,8 @@
 "menu_bar_metric_title" = "選單列指標";
 "menu_bar_metric_subtitle" = "選擇選單列百分比要依據哪個時段。";
 "automatic" = "自動";
+"codex_focus_title" = "專注於 Codex";
+"codex_focus_detail" = "僅在選單列顯示 Codex 的剩餘百分比。關閉此選項可查看完整選單。";
 "menu_bar_style_title" = "選單列樣式";
 "menu_bar_inactive_display_contrast_title" = "改善非使用中顯示器上的可見度";
 "menu_bar_inactive_display_contrast_subtitle" = "使用高對比顯示，讓其他顯示器上的圖示與指標保持清晰可讀。";

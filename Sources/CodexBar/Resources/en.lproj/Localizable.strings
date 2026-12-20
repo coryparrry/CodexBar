@@ -465,6 +465,8 @@
 "automatic" = "Automatic";
 
 /* Display Pane */
+"codex_focus_title" = "Codex focus";
+"codex_focus_detail" = "Show only the remaining Codex percentage in the menu bar. Turn off for the full menu.";
 "menu_bar_style_title" = "Menu bar style";
 "menu_bar_inactive_display_contrast_title" = "Improve visibility on inactive displays";
 "menu_bar_inactive_display_contrast_subtitle" = "Use high-contrast rendering to keep the icon and metric readable on other displays.";

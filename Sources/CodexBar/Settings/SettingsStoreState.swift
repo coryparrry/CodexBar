@@ -90,6 +90,7 @@ struct SettingsDefaultsState {
     var backgroundWorkLowPowerModePreference: LowPowerModePreference
     var providerStorageFootprintsEnabled: Bool
     var jetbrainsIDEBasePath: String
+    var codexFocusMenu: Bool
     var mergeIcons: Bool
     var mergedOverviewLayoutRaw: String
     var mergedOverviewAllAccounts: Bool

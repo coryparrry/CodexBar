@@ -253,6 +253,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
     private struct SwitcherSettings: Equatable {
         let revision: Int
         let order: [ProviderInstanceID]
+        let codexFocusMenu: Bool
         let mergeIcons: Bool
         let showsIcons: Bool
         let showUsed: Bool
@@ -261,6 +262,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
         init(_ settings: SettingsStore) {
             self.revision = settings.configRevision
             self.order = settings.providerOrder
+            self.codexFocusMenu = settings.codexFocusMenu
             self.mergeIcons = settings.mergeIcons
             self.showsIcons = settings.switcherShowsIcons
             self.showUsed = settings.usageBarsShowUsed
@@ -498,6 +500,9 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
             refreshOpenMenus: refreshOpenMenus,
             deferOpenParentMenuRebuild: true,
             allowStaleContentDuringDataRefresh: true)
+        if let menu = self.mergedMenu, self.openMenus[ObjectIdentifier(menu)] != nil, self.usesCodexFocus {
+            self.scheduleOpenMenuRebuildIfStillVisible(menu, provider: .codex, duringTracking: true)
+        }
         self.completeParentMenuRebuildAfterHostedSubviewCloseIfNeeded()
     }
 

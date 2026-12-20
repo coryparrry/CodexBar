@@ -472,6 +472,8 @@
 "automatic" = "Automatique";
 
 /* Display Pane */
+"codex_focus_title" = "Priorité à Codex";
+"codex_focus_detail" = "Afficher uniquement le pourcentage restant de Codex dans la barre des menus. Désactivez cette option pour voir le menu complet.";
 "menu_bar_style_title" = "Style de la barre de menus";
 "menu_bar_inactive_display_contrast_title" = "Améliorer la visibilité sur les écrans inactifs";
 "menu_bar_inactive_display_contrast_subtitle" = "Utilise un rendu à contraste élevé pour que l’icône et la mesure restent lisibles sur les autres écrans.";

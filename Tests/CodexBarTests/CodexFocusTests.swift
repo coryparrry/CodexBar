@@ -1,0 +1,98 @@
+import AppKit
+import CodexBarCore
+import SwiftUI
+import Testing
+@testable import CodexBar
+
+@MainActor
+struct CodexFocusTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func window(_ used: Double, minutes: Int = 300, reset: Double = 4800) -> RateWindow {
+        RateWindow(
+            usedPercent: used,
+            windowMinutes: minutes,
+            resetsAt: self.now.addingTimeInterval(reset),
+            resetDescription: nil)
+    }
+
+    private func snapshot(_ first: RateWindow, _ second: RateWindow? = nil, age: Double = 0) -> UsageSnapshot {
+        UsageSnapshot(
+            primary: first,
+            secondary: second,
+            tertiary: nil,
+            updatedAt: self.now.addingTimeInterval(-age))
+    }
+
+    @Test
+    func `the title shows only remaining session percentage unless weekly blocks it`() {
+        let session = self.window(28)
+        let weekly = self.window(62, minutes: 10080)
+        let usage = CodexFocusUsage(snapshot: self.snapshot(weekly, session), now: self.now)
+        #expect(usage.title == "72%")
+        #expect(usage.lanes.count == 2)
+        let blocked = self.snapshot(session, self.window(100, minutes: 10080))
+        #expect(CodexFocusUsage(snapshot: blocked, now: self.now).title == "0%")
+        #expect(CodexFocusUsage(snapshot: nil, now: self.now).title == "—")
+        #expect(CodexFocusUsage(snapshot: self.snapshot(weekly), now: self.now).title == "38%")
+    }
+
+    @Test
+    func `monthly allowance is a fallback and expired quotas drop out on reopen`() {
+        let monthly = self.window(35, minutes: 43200)
+        let snapshot = self.snapshot(self.window(15, reset: 10))
+        let before = CodexFocusUsage(snapshot: snapshot, now: self.now, monthly: monthly)
+        let after = CodexFocusUsage(snapshot: snapshot, now: self.now.addingTimeInterval(11), monthly: monthly)
+        #expect(before.title == "85%")
+        #expect(after.title == "65%")
+        #expect(after.lanes.first?.window == monthly)
+    }
+
+    @Test
+    func `unused weekly rings disappear but the main provider stays after reset`() {
+        let fresh = self.snapshot(self.window(0), self.window(0, minutes: 10080))
+        let usage = CodexFocusUsage(snapshot: fresh, now: self.now)
+        #expect(usage.title == "100%")
+        #expect(usage.lanes.count == 1)
+    }
+
+    @Test
+    func `background refreshes and expired windows cannot keep idle providers visible`() {
+        let weekly = self.window(12, minutes: 10080)
+        for snapshot in [
+            self.snapshot(self.window(0)),
+            self.snapshot(self.window(70, reset: -1)),
+            self.snapshot(self.window(50, minutes: 43200)),
+            self.snapshot(self.window(.nan)),
+            self.snapshot(weekly, age: 604_800),
+        ] {
+            #expect(CodexFocusUsage.recentWindow(snapshot, now: self.now) == nil)
+        }
+        #expect(CodexFocusUsage.recentWindow(self.snapshot(self.window(0), weekly), now: self.now) == weekly)
+    }
+
+    @Test
+    func `render the focus card in both appearances`() throws {
+        let snapshot = self.snapshot(self.window(26), self.window(58, minutes: 10080, reset: 240_000))
+        let card = CodexFocusCard(
+            usage: CodexFocusUsage(snapshot: snapshot, now: self.now),
+            status: "Updated just now",
+            isError: false,
+            recent: [],
+            resetStyle: .countdown,
+            now: self.now)
+        for scheme in [ColorScheme.light, .dark] {
+            let renderer = ImageRenderer(content: card.frame(width: 336)
+                .background(scheme == .light ? Color(white: 0.96) : Color(white: 0.16))
+                .environment(\.colorScheme, scheme))
+            renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == 672)
+            #expect(image.height < 440)
+            if let path = ProcessInfo.processInfo.environment["CODEXBAR_FOCUS_RENDER"] {
+                let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+                try png.write(to: URL(fileURLWithPath: "\(path)-\(scheme).png"))
+            }
+        }
+    }
+}

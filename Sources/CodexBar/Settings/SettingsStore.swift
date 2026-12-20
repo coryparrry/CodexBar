@@ -702,6 +702,7 @@ extension SettingsStore {
                 fallback: false,
                 from: userDefaults),
             jetbrainsIDEBasePath: userDefaults.string(forKey: "jetbrainsIDEBasePath") ?? "",
+            codexFocusMenu: storedBool("codexFocusMenu"),
             mergeIcons: storedBool("mergeIcons", fallback: true),
             mergedOverviewLayoutRaw: userDefaults.string(forKey: "mergedOverviewLayout")
                 ?? MergedOverviewLayout.detailed.rawValue,

@@ -472,6 +472,8 @@
 "automatic" = "Automatisch";
 
 /* Display Pane */
+"codex_focus_title" = "Focus op Codex";
+"codex_focus_detail" = "Toon alleen het resterende Codex-percentage in de menubalk. Schakel uit voor het volledige menu.";
 "menu_bar_style_title" = "Menubalkstijl";
 "menu_bar_inactive_display_contrast_title" = "Zichtbaarheid op inactieve beeldschermen verbeteren";
 "menu_bar_inactive_display_contrast_subtitle" = "Gebruikt weergave met hoog contrast zodat het pictogram en de metriek leesbaar blijven op andere beeldschermen.";

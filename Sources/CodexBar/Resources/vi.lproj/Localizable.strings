@@ -468,6 +468,8 @@
 "automatic" = "Tự động";
 
 /* Display Pane */
+"codex_focus_title" = "Tập trung vào Codex";
+"codex_focus_detail" = "Chỉ hiển thị phần trăm Codex còn lại trên thanh menu. Tắt để xem toàn bộ menu.";
 "menu_bar_style_title" = "Kiểu thanh menu";
 "menu_bar_inactive_display_contrast_title" = "Cải thiện khả năng hiển thị trên màn hình không hoạt động";
 "menu_bar_inactive_display_contrast_subtitle" = "Sử dụng hiển thị tương phản cao để biểu tượng và chỉ số vẫn dễ đọc trên các màn hình khác.";

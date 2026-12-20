@@ -16,7 +16,11 @@ extension StatusItemController {
 
         var countdownResetDates: [Date] = []
         var absoluteResetDates: [Date] = []
-        for provider in providers {
+        if self.usesCodexFocus {
+            let usage = self.codexFocusUsage(source: self.menuBarUsageSource(for: .codex), now: now)
+            absoluteResetDates = usage.lanes.compactMap(\.window.resetsAt)
+        }
+        for provider in providers where !self.usesCodexFocus {
             let resolution = self.renderedMenuBarLayoutResolution(forInstanceID: provider)
             if !resolution.usesLegacyRendering,
                self.settings.menuBarIconStyle == .iconAndPercent

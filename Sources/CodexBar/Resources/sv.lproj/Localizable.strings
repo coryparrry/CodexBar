@@ -471,6 +471,8 @@
 "automatic" = "Automatiskt";
 
 /* Display Pane */
+"codex_focus_title" = "Fokus på Codex";
+"codex_focus_detail" = "Visa bara återstående procent för Codex i menyraden. Stäng av för att visa hela menyn.";
 "menu_bar_style_title" = "Menyradsstil";
 "menu_bar_inactive_display_contrast_title" = "Förbättra synligheten på inaktiva skärmar";
 "menu_bar_inactive_display_contrast_subtitle" = "Använder kontrastrik rendering så att ikonen och mätvärdet förblir läsbara på andra skärmar.";

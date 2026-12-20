@@ -469,6 +469,8 @@
 "automatic" = "自動";
 
 /* Display Pane */
+"codex_focus_title" = "Codex に集中";
+"codex_focus_detail" = "メニューバーには Codex の残りの割合のみを表示します。すべてのメニューを表示するにはオフにしてください。";
 "menu_bar_style_title" = "メニューバーのスタイル";
 "menu_bar_inactive_display_contrast_title" = "非アクティブなディスプレイでの視認性を向上";
 "menu_bar_inactive_display_contrast_subtitle" = "高コントラスト表示を使用し、ほかのディスプレイでもアイコンと指標を読みやすくします。";

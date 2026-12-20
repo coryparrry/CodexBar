@@ -900,6 +900,11 @@ extension SettingsStore {
         set { self.setDefault(\.jetbrainsIDEBasePath, newValue, key: "jetbrainsIDEBasePath") }
     }
 
+    var codexFocusMenu: Bool {
+        get { self.defaultsState.codexFocusMenu }
+        set { self.setDefault(\.codexFocusMenu, newValue, key: "codexFocusMenu") }
+    }
+
     var mergeIcons: Bool {
         get { self.defaultsState.mergeIcons }
         set { self.setDefault(\.mergeIcons, newValue, key: "mergeIcons") }

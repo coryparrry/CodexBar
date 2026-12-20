@@ -480,6 +480,8 @@
 "automatic" = "Automatycznie";
 
 /* Display Pane */
+"codex_focus_title" = "Tryb skupienia na Codex";
+"codex_focus_detail" = "Pokazuj na pasku menu tylko pozostały procent limitu Codex. Wyłącz, aby zobaczyć pełne menu.";
 "menu_bar_style_title" = "Styl paska menu";
 "menu_bar_inactive_display_contrast_title" = "Popraw widoczność na nieaktywnych ekranach";
 "menu_bar_inactive_display_contrast_subtitle" = "Używa renderowania o wysokim kontraście, aby ikona i wskaźnik pozostały czytelne na innych ekranach.";

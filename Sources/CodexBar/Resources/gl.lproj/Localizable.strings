@@ -447,6 +447,8 @@
 "automatic" = "Automático";
 
 /* Display Pane */
+"codex_focus_title" = "Centrarse en Codex";
+"codex_focus_detail" = "Amosa só a porcentaxe restante de Codex na barra de menús. Desactívao para ver o menú completo.";
 "menu_bar_style_title" = "Estilo da barra de menús";
 "menu_bar_inactive_display_contrast_title" = "Mellorar a visibilidade nas pantallas inactivas";
 "menu_bar_inactive_display_contrast_subtitle" = "Usa unha representación de alto contraste para manter lexibles a icona e a métrica nas outras pantallas.";

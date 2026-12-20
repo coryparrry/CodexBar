@@ -46,7 +46,7 @@ extension StatusItemController {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        guard self.shouldMergeIcons, menu === self.mergedMenu else { return }
+        guard self.shouldMergeIcons, menu === self.mergedMenu, !self.usesCodexFocus else { return }
         self.refreshMenuForOpenIfNeeded(menu, provider: self.resolvedMenuProvider())
     }
 
@@ -208,6 +208,10 @@ extension StatusItemController {
             breadcrumb: "populateMenu:\(provider?.rawValue ?? "merged")")
         defer { self.endMenuOperationTrace(trace, menu: menu, provider: provider) }
         defer { self.refreshMenuCardHeights(in: menu) }
+        if self.usesCodexFocus {
+            self.populateCodexFocusMenu(menu)
+            return
+        }
         // Re-warm sibling tab caches after every populate of the open merged menu so a
         // tab switch attaches pre-rendered rows; no-ops for closed or non-merged menus.
         defer { self.scheduleMergedSwitcherSiblingWarmup(for: menu) }
@@ -928,6 +932,7 @@ extension StatusItemController {
     }
 
     func resolvedMenuProvider(enabledProviders: [UsageProvider]? = nil) -> UsageProvider? {
+        if self.usesCodexFocus { return .codex }
         let enabled = enabledProviders ?? self.store.enabledFirstPartyProvidersForDisplay()
         if enabled.isEmpty {
             return .codex // Provider-specific by design: an empty first-party menu preserves the Codex default.

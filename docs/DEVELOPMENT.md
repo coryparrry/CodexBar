@@ -28,7 +28,24 @@ read_when:
 
 ### Usage menu design and verification plan
 
-Keep the native NSMenu responsible for the menu surface, keyboard shortcuts and selection.
+The Mac app registers Codex focus as its default. With Codex enabled, `StatusItemController+CodexFocus.swift`
+uses one text-only status item and `Menu/CodexFocusUsage.swift` draws the remaining quotas.
+The session takes priority unless weekly usage blocks it. Weekly and then local monthly quotas
+can supply a missing session. An em dash means there is no current value.
+Turn off **Settings → Menu Bar → Codex focus** to restore the saved full layout and provider controls.
+
+Only positive measured quotas with a known duration of at most seven days qualify other providers
+for the summary. A snapshot must be younger than its quota duration and the reset must still be ahead
+when known. This estimates activity from allowance consumption. It cannot determine the exact last request.
+Hiding a provider leaves its background refresh and credentials alone. Check zero, expired, missing,
+weekly-only and monthly-only values with synthetic fixtures.
+
+```bash
+source Scripts/test_environment.sh
+CODEXBAR_FOCUS_RENDER=/tmp/focus swift test --filter CodexFocusTests
+```
+
+For the full layout, keep the native NSMenu responsible for the menu surface, keyboard shortcuts and selection.
 The SwiftUI views in `Sources/CodexBar/Menu` pair the provider mark with its name and align quota values
 along the trailing edge. The shared `UsageProgressBar` also appears in Settings.
 The provider switcher in `StatusItem/StatusItemController+SwitcherViews.swift` keeps its existing

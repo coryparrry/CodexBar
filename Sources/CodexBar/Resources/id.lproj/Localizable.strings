@@ -480,6 +480,8 @@
 "automatic" = "Otomatis";
 
 /* Display Pane */
+"codex_focus_title" = "Fokus Codex";
+"codex_focus_detail" = "Hanya tampilkan persentase Codex yang tersisa di bar menu. Nonaktifkan untuk melihat menu lengkap.";
 "menu_bar_style_title" = "Gaya menu bar";
 "menu_bar_inactive_display_contrast_title" = "Tingkatkan visibilitas di layar tidak aktif";
 "menu_bar_inactive_display_contrast_subtitle" = "Gunakan rendering kontras tinggi agar ikon dan metrik tetap terbaca di layar lain.";

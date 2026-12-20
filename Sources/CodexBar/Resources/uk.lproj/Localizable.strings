@@ -472,6 +472,8 @@
 "automatic" = "Автоматичний";
 
 /* Display Pane */
+"codex_focus_title" = "Фокус на Codex";
+"codex_focus_detail" = "Показувати в смузі меню лише залишок ліміту Codex у відсотках. Вимкніть, щоб побачити повне меню.";
 "menu_bar_style_title" = "Стиль рядка меню";
 "menu_bar_inactive_display_contrast_title" = "Покращити видимість на неактивних дисплеях";
 "menu_bar_inactive_display_contrast_subtitle" = "Підвищує контрастність значка й показника, щоб їх було видно на інших дисплеях.";

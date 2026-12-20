@@ -478,6 +478,8 @@
 "automatic" = "อัตโนมัติ";
 
 /* Display Pane */
+"codex_focus_title" = "โฟกัสที่ Codex";
+"codex_focus_detail" = "แสดงเฉพาะเปอร์เซ็นต์ที่เหลือของ Codex ในแถบเมนู ปิดเพื่อดูเมนูทั้งหมด";
 "menu_bar_style_title" = "รูปแบบแถบเมนู";
 "menu_bar_inactive_display_contrast_title" = "เพิ่มการมองเห็นบนจอแสดงผลที่ไม่ได้ใช้งาน";
 "menu_bar_inactive_display_contrast_subtitle" = "ใช้การแสดงผลแบบคอนทราสต์สูงเพื่อให้ไอคอนและค่าชี้วัดอ่านได้บนจออื่น";

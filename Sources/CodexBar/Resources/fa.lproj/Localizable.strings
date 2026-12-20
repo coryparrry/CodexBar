@@ -478,6 +478,8 @@
 "automatic" = "اتوماتیک";
 
 /* Display Pane */
+"codex_focus_title" = "تمرکز بر Codex";
+"codex_focus_detail" = "فقط درصد باقی‌ماندهٔ Codex را در نوار منو نشان دهید. برای دیدن منوی کامل این گزینه را خاموش کنید.";
 "menu_bar_style_title" = "سبک نوار منو";
 "menu_bar_inactive_display_contrast_title" = "بهبود خوانایی در نمایشگرهای غیرفعال";
 "menu_bar_inactive_display_contrast_subtitle" = "از نمایش با کنتراست بالا استفاده می‌کند تا نماد و معیار در نمایشگرهای دیگر خوانا بمانند.";

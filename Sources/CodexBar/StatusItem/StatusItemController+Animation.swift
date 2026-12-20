@@ -237,6 +237,9 @@ extension StatusItemController {
             self.updateMenuBarSourceDescription(for: button, providers: providers)
         }
 
+        if self.usesCodexFocus {
+            return self.applyCodexFocusTitle(to: button)
+        }
         if let rows = self.stackedMergeIconProvidersIfActive(),
            let result = self.applyStoredStackedMenuBarLayoutIfNeeded(rows: rows)
         {
@@ -1087,6 +1090,7 @@ extension StatusItemController {
     }
 
     func primaryProviderForUnifiedIcon() -> ProviderInstanceID {
+        if self.usesCodexFocus { return .codex }
         let fallback = self.defaultProviderForUnifiedIcon()
         return UnifiedIconContext(
             source: self.settings.unifiedIconSource,

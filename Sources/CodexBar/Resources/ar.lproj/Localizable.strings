@@ -478,6 +478,8 @@
 "automatic" = "أوتوماتيكي";
 
 /* Display Pane */
+"codex_focus_title" = "التركيز على Codex";
+"codex_focus_detail" = "اعرض فقط النسبة المتبقية من Codex في شريط القائمة. عطّل الخيار لعرض القائمة الكاملة.";
 "menu_bar_style_title" = "نمط شريط القوائم";
 "menu_bar_inactive_display_contrast_title" = "تحسين الوضوح على الشاشات غير النشطة";
 "menu_bar_inactive_display_contrast_subtitle" = "استخدم عرضًا عالي التباين لإبقاء الأيقونة والمقياس قابلين للقراءة على الشاشات الأخرى.";

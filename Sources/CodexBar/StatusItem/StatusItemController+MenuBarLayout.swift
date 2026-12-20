@@ -89,7 +89,7 @@ extension StatusItemController {
     }
 
     func stackedMergeIconProvidersIfActive() -> MergedIconPresentation.Rows? {
-        self.mergedIconPresentation.stackedProviders
+        self.usesCodexFocus ? nil : self.mergedIconPresentation.stackedProviders
     }
 
     func renderedMenuBarLayoutResolution(for provider: UsageProvider) -> MenuBarLayoutResolution {

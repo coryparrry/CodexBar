@@ -1,0 +1,160 @@
+import CodexBarCore
+import SwiftUI
+
+struct CodexFocusUsage {
+    struct Lane {
+        let label: String
+        let window: RateWindow
+        let color: Color
+
+        var remaining: Double {
+            min(100, max(0, self.window.remainingPercent))
+        }
+    }
+
+    let lanes: [Lane]
+    let title: String
+
+    init(snapshot: UsageSnapshot?, now: Date = Date(), monthly: RateWindow? = nil) {
+        let windows = MenuBarLayoutSemanticWindowResolver.windows(provider: .codex, snapshot: snapshot)
+        let primary = snapshot?.primary
+        let secondary = snapshot?.secondary
+        let session = Self.valid(windows.session ?? (primary?.windowMinutes == nil ? primary : nil), now: now)
+        let weekly = Self.valid(windows.weekly ?? (secondary?.windowMinutes == nil ? secondary : nil), now: now)
+        var lanes: [Lane] = []
+        // An exhausted weekly quota blocks a fresh session until the weekly reset.
+        if let session, weekly?.remainingPercent != 0 {
+            lanes.append(Lane(label: L("Session"), window: session, color: .teal))
+        }
+        if let weekly, weekly.usedPercent > 0 || session == nil {
+            lanes.append(Lane(label: L("Weekly"), window: weekly, color: .indigo))
+        }
+        if lanes.isEmpty, let monthly = Self.valid(monthly, now: now) {
+            lanes.append(Lane(label: L("Monthly"), window: monthly, color: .teal))
+        }
+        self.lanes = lanes
+        self.title = lanes.first.map { UsageFormatter.percentString($0.remaining) } ?? "—"
+    }
+
+    private static func valid(_ window: RateWindow?, now: Date) -> RateWindow? {
+        guard let window, !window.isSyntheticPlaceholder, window.usedPercent.isFinite,
+              window.resetsAt.map({ $0 > now }) != false else { return nil }
+        return window
+    }
+
+    static func recentWindow(_ snapshot: UsageSnapshot?, now: Date) -> RateWindow? {
+        guard let snapshot, snapshot.updatedAt <= now else { return nil }
+        // A fetch timestamp alone says nothing about use. Require a nonempty, still-current short quota.
+        return [snapshot.primary, snapshot.secondary, snapshot.tertiary].compactMap { self.valid($0, now: now) }
+            .first { window in
+                guard window.usedPercent > 0, let minutes = window.windowMinutes,
+                      (1...10080).contains(minutes) else { return false }
+                return now.timeIntervalSince(snapshot.updatedAt) < Double(minutes) * 60
+            }
+    }
+}
+
+struct CodexFocusCard: View {
+    struct Recent: Identifiable {
+        let id: UsageProvider
+        let window: RateWindow
+    }
+
+    let usage: CodexFocusUsage
+    let status: String
+    let isError: Bool
+    let recent: [Recent]
+    let resetStyle: ResetTimeDisplayStyle
+    let now: Date
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(ProviderDescriptorRegistry.descriptor(for: .codex).metadata.displayName)
+                    .font(.system(size: 17, weight: .semibold))
+                Spacer()
+                if !self.isError {
+                    Text(self.status).font(.subheadline).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if self.isError {
+                Text(self.status).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if self.usage.lanes.isEmpty, !self.isError {
+                Text(L("No data available")).foregroundStyle(.secondary)
+            }
+            if !self.usage.lanes.isEmpty {
+                HStack(spacing: 18) {
+                    self.rings
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(self.usage.lanes.indices, id: \.self) { index in
+                            self.legend(self.usage.lanes[index], index: index)
+                        }
+                    }
+                }
+            }
+            if !self.recent.isEmpty {
+                Divider()
+                ForEach(self.recent) { item in
+                    HStack {
+                        if let icon = ProviderBrandIcon.image(for: item.id) {
+                            Image(nsImage: icon).accessibilityHidden(true)
+                        }
+                        Text(ProviderDescriptorRegistry.descriptor(for: item.id).metadata.displayName)
+                            .lineLimit(1)
+                        Spacer()
+                        Text(UsageFormatter.percentText(
+                            item.window.remainingPercent, suffix: L("usage_percent_suffix_left")))
+                            .monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+    }
+
+    private var rings: some View {
+        ZStack {
+            ForEach(self.usage.lanes.indices, id: \.self) { index in
+                let lane = self.usage.lanes[index]
+                let stroke = StrokeStyle(lineWidth: 9, lineCap: .round)
+                ZStack {
+                    Circle().stroke(lane.color.opacity(0.16), style: stroke)
+                    if lane.remaining > 0 {
+                        Circle().trim(from: 0, to: lane.remaining / 100)
+                            .stroke(lane.color.gradient, style: stroke)
+                            .rotationEffect(.degrees(-90))
+                    }
+                }
+                .padding(CGFloat(index) * 13 + 5)
+            }
+            if let icon = ProviderBrandIcon.image(for: .codex) {
+                Image(nsImage: icon).resizable().scaledToFit().frame(width: 30, height: 30)
+            }
+        }
+        .frame(width: 98, height: 98)
+        .accessibilityHidden(true)
+    }
+
+    private func legend(_ lane: CodexFocusUsage.Lane, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Image(systemName: self.differentiate && index == 1 ? "square.fill" : "circle.fill")
+                    .font(.system(size: 8)).foregroundStyle(lane.color).accessibilityHidden(true)
+                Text(lane.label).fontWeight(.medium)
+                Spacer(minLength: 0)
+                Text(UsageFormatter.percentText(lane.remaining, suffix: L("usage_percent_suffix_left")))
+                    .font(.system(.headline, design: .rounded)).monospacedDigit()
+            }
+            if let reset = UsageFormatter.resetLine(for: lane.window, style: self.resetStyle, now: self.now) {
+                Text(reset).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                    .padding(.leading, 14)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
