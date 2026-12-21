@@ -28,6 +28,18 @@ read_when:
 
 ### Usage menu design and verification plan
 
+Keep the Mac interface consistent with the Focus menu. `Sources/CodexBar/UsageDial.swift` shares the
+ring drawing, heading, rounded totals and badge styling across the menu and settings. In
+`Settings/PreferencesProviderDetailView.swift`, use the visible metrics for that account, including
+their used or remaining convention. Avoid a second snapshot lookup. A dial must never hide a warning,
+workday or pace marker, custom accent, status or additional metric. Keep the bar layout in those cases
+and when space is limited. Keep native forms and sidebar selection. Use dividers over the window
+background for Usage & Spend and a solid canvas for the standalone share image.
+
+Run `make test-edit FILES='CodexFocusTests ShareStatsAppearanceTests'` and `make check`.
+With `CODEXBAR_FOCUS_RENDER` set to a file prefix, inspect the narrow and wide Settings samples
+in light and dark for clipped resets and missing rows. Check share output for contrast and size.
+
 The Mac app registers Codex focus as its default. With Codex enabled, `StatusItemController+CodexFocus.swift`
 uses one text-only status item. `Menu/CodexFocusUsage.swift` puts a single remaining percentage inside
 a dial, or labels both rings separately when the session and weekly quotas are active.

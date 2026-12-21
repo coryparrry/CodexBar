@@ -405,11 +405,7 @@ private struct UsageMenuCardHeaderView: View {
                             Text(plan)
                         }
                     }
-                    .font(.footnote)
-                    .fontWeight(self.model.planEmphasis.isEmphasized ? .bold : .medium)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(MenuHighlightStyle.primary(self.isHighlighted).opacity(0.08), in: Capsule())
+                    .usageBadge(emphasized: self.model.planEmphasis.isEmphasized)
                     .foregroundStyle(self.model.planEmphasis.color(highlighted: self.isHighlighted))
                     .lineLimit(1)
                     .layoutPriority(2)

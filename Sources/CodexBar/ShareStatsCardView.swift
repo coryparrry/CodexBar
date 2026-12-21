@@ -10,7 +10,9 @@ struct ShareStatsCardView: View {
     }
 
     @Environment(\.colorScheme) private var colorScheme
-    private let accent = Color(red: 0.93, green: 0.56, blue: 0.36)
+    private var accent: Color {
+        self.colorScheme == .dark ? .mint : .teal
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -245,11 +247,7 @@ private struct ShareStatsModelRow: View {
         }
         .padding(.horizontal, 9)
         .frame(height: 48)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 9))
-        .overlay {
-            RoundedRectangle(cornerRadius: 9)
-                .stroke(Color.primary.opacity(0.10), lineWidth: 1)
-        }
+        .overlay(alignment: .bottom) { Divider() }
     }
 
     private var detail: String {
@@ -295,11 +293,7 @@ private struct ShareStatsProviderRow: View {
         }
         .padding(.horizontal, 9)
         .frame(height: 44)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 9))
-        .overlay {
-            RoundedRectangle(cornerRadius: 9)
-                .stroke(Color.primary.opacity(0.10), lineWidth: 1)
-        }
+        .overlay(alignment: .bottom) { Divider() }
     }
 
     private var detail: String {

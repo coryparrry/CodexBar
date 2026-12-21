@@ -9,6 +9,12 @@ read_when:
 
 ## Settings
 
+The provider preview uses the Focus dial for one or two simple quotas when space permits.
+Each label says whether the value represents usage or remaining allowance. Narrow panes, custom
+accent colors, pace and warning markers, workday ticks, and more complex quota lists keep their
+horizontal bars. Compare the [wide preview](screenshots/codex-focus-settings-dark.png) and
+[narrow preview](screenshots/codex-focus-settings-narrow-light.png). Usage & Spend separates sections with dividers and shares rounded totals with Sessions.
+
 Closing Settings releases its hosted panes so hidden content stops reacting to updates. Reopening restores the window frame, selected pane, and in-session Back/Forward history; Usage & Spend keeps its shared data and reporting-period selection. The pane views are rebuilt when reopened.
 
 Settings selectors use native popup controls in official builds. Imported custom values, such as three work days, stay visible alongside the preset choices.

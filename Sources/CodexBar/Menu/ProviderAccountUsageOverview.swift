@@ -87,7 +87,7 @@ struct ProviderAccountUsageOverviewView: View {
                     .accessibilityLabel(L("Refresh") + " " + row.title)
                 }
                 if let plan = row.model.planText, !plan.isEmpty {
-                    LabeledContent(L("Plan"), value: plan)
+                    LabeledContent(L("Plan")) { Text(plan).usageBadge() }
                 }
                 LabeledContent(
                     L("Updated"),

@@ -84,12 +84,10 @@ struct CodexFocusCard: View {
                         Image(nsImage: icon).accessibilityHidden(true)
                     }
                     Text(ProviderDescriptorRegistry.descriptor(for: .codex).metadata.displayName)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.usageHeading)
                         .fixedSize()
                     if let plan = self.details?.planText, !plan.isEmpty {
-                        Text(plan).font(.caption.weight(.semibold))
-                            .lineLimit(1).padding(.horizontal, 7).padding(.vertical, 3)
-                            .background(.quaternary, in: Capsule())
+                        Text(plan).lineLimit(1).usageBadge()
                     }
                     Spacer(minLength: 0)
                     if !self.isError {
@@ -197,25 +195,10 @@ struct CodexFocusCard: View {
 
 private struct CodexAllowanceDial: View {
     let usage: CodexFocusUsage
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let single = self.usage.lanes.count == 1
-        ZStack {
-            Canvas { context, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                context.translateBy(x: center.x, y: center.y)
-                for tick in 0..<60 {
-                    let major = tick.isMultiple(of: 5)
-                    let mark = CGRect(x: -0.5, y: -center.y, width: 1, height: major ? 4 : 2)
-                    context.fill(Path(mark), with: .color(.primary.opacity(major ? 0.55 : 0.22)))
-                    context.rotate(by: .degrees(6))
-                }
-            }
-            ForEach(self.usage.lanes.indices, id: \.self) { index in
-                self.arc(self.usage.lanes[index], single: single)
-                    .padding(CGFloat(index) * 11 + 11)
-            }
+        UsageDial(rings: self.usage.lanes.map { .init(percent: $0.remaining, color: $0.color) }) {
             // Provider-specific by design: the multi-ring dial uses the Codex mark to avoid favoring one quota.
             if single {
                 VStack(spacing: -1) {
@@ -226,32 +209,6 @@ private struct CodexAllowanceDial: View {
                 .frame(width: 58)
             } else if let icon = ProviderBrandIcon.image(for: .codex) {
                 Image(nsImage: icon)
-            }
-        }
-        .frame(width: 98, height: 98)
-        .accessibilityHidden(true)
-    }
-
-    private func arc(_ lane: CodexFocusUsage.Lane, single: Bool) -> some View {
-        let stroke = StrokeStyle(lineWidth: single ? 8 : 7, lineCap: .round)
-        let end = self.scheme == .dark ? Color.mint : Color.teal
-        let colors = single ? [Color.indigo, .blue, .cyan, end] : [lane.color.opacity(0.65), lane.color]
-        let fraction = lane.remaining / 100
-        return ZStack {
-            Circle().stroke(.primary.opacity(0.1), style: stroke)
-            if fraction > 0 {
-                Circle().trim(from: 0, to: fraction)
-                    .stroke(AngularGradient(
-                        colors: colors,
-                        center: .center,
-                        startAngle: .zero,
-                        endAngle: .degrees(360 * fraction)), style: stroke)
-                    .rotationEffect(.degrees(-90))
-                    .shadow(color: lane.color.opacity(0.24), radius: 3)
-                Circle().fill(.white).frame(width: 4, height: 4)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .offset(y: -2)
-                    .rotationEffect(.degrees(360 * fraction))
             }
         }
     }

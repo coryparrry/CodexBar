@@ -158,8 +158,9 @@ struct AboutPane: View {
 
             VStack(spacing: 2) {
                 Text("CodexBar")
-                    .font(.title3).bold()
+                    .font(.usageHeading)
                 Text(String(format: L("version_format"), AppVersion.displayString))
+                    .usageBadge()
                     .foregroundStyle(.secondary)
                 if let buildTimestamp {
                     Text(String(format: L("built_format"), buildTimestamp))

@@ -117,6 +117,46 @@ struct CodexFocusTests {
         #expect(CodexSpendTrend.runIDs([active, active, points[4], active]) == [0, 0, 1, 1])
     }
 
+    @Test
+    func `settings retains scales for annotated quotas and renders both rows at narrow widths`() throws {
+        let session = self.details(weekly: false).metrics[0]
+        var weekly = self.details(weekly: true).metrics[0]
+        weekly.title = "Weekly"
+        weekly.percent = 38
+        weekly.resetText = "Resets in 3d 20h"
+        func summary(_ metrics: [ProviderQuotaSummary.Metric]) -> ProviderQuotaSummary {
+            ProviderQuotaSummary(provider: .codex, metrics: metrics, tint: .teal, hasCustomAccent: false)
+        }
+        #expect(summary([session]).supportsDial)
+        let custom = ProviderQuotaSummary(provider: .codex, metrics: [session], tint: .orange, hasCustomAccent: true)
+        #expect(!custom.supportsDial)
+        #expect(!summary([]).supportsDial)
+        #expect(!summary([session, weekly, session]).supportsDial)
+        #expect(!summary([.status(id: "status", title: "Usage", text: "Pending", percentStyle: .used)]).supportsDial)
+        var annotated = session
+        annotated.pacePercent = 30
+        #expect(!summary([annotated, weekly]).supportsDial)
+        let preview = summary([session, weekly])
+        #expect(preview.supportsDial)
+        for scheme in [ColorScheme.light, .dark] {
+            for width in [280, 480] {
+                let renderer = ImageRenderer(content: preview.padding(16).frame(width: CGFloat(width))
+                    .background(scheme == .light ? Color(white: 0.96) : Color(white: 0.16))
+                    .environment(\.colorScheme, scheme))
+                renderer.scale = 2
+                let image = try #require(renderer.cgImage)
+                #expect(image.width == width * 2)
+                #expect(image.height > 230)
+                if let path = ProcessInfo.processInfo.environment["CODEXBAR_FOCUS_RENDER"] {
+                    let png = try #require(NSBitmapImageRep(cgImage: image).representation(
+                        using: .png,
+                        properties: [:]))
+                    try png.write(to: URL(fileURLWithPath: "\(path)-settings-\(width)-\(scheme).png"))
+                }
+            }
+        }
+    }
+
     private func details(weekly: Bool, costs: Bool = true, onPace: Bool = false) -> UsageMenuCardView.Model {
         let values: [Double] = [
             2,
