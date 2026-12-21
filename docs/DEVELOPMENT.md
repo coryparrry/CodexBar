@@ -49,6 +49,20 @@ and keep its measured height until the menu reopens. Exercise both directions wi
 cards with `CODEXBAR_MENU_RENDER` and Focus with `CODEXBAR_FOCUS_RENDER`. The credits submenu uses
 an AppKit hover overlay and needs a native hosting view for screenshots.
 
+The popup uses two kinds of dials. Independent quotas share concentric rings. Parts of one total
+use `Menu/MenuDistributionDial.swift` for storage bytes, service credits, component status and
+subscription coverage. In `StatusItemController+StorageMenuCard.swift`, use the same slices as
+`Menu/StorageBreakdownMenuView.swift`. Measure the contents again after either disclosure changes
+and cap the viewport at the available menu height. Check tiny slices, overflow paths, long names
+and copy controls. Leave storage scanning and deletion policy unchanged.
+
+Verify the hosted views with `make test-edit FILES='PopupDesignTests CursorOverviewProofFixture StorageBreakdownSegmentTests'`.
+Set `CODEXBAR_POPUP_PROOF` to an existing directory to save light and dark AppKit renders.
+Check mixed totals-only days, chart date labels and changing selections. Check Overview coverage
+with `OverviewSpendSummaryTests` and preserve unavailable pricing and partial estimates.
+Run `make check` and rebuild using `Scripts/compile_and_run.sh`. Verify the running executable
+and the bundle's CodexGitCommit because an older installed copy can have the same bundle identifier.
+
 The Mac app registers Codex focus as its default. With Codex enabled, `StatusItemController+CodexFocus.swift`
 uses one text-only status item. `Menu/CodexFocusUsage.swift` puts a single remaining percentage inside
 a dial, or labels both rings separately when the session and weekly quotas are active.

@@ -64,10 +64,19 @@ struct CodexSpendTrend: View {
             }
             .frame(minHeight: 17)
             if let peak = plotted.compactMap(\.value).max() {
-                HStack(alignment: .top, spacing: 6) {
+                HStack(alignment: .center, spacing: 10) {
+                    if let today = self.dashboard.codexCostRows.first {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(today.period).font(.subheadline).foregroundStyle(.secondary)
+                            Text(today.cost).font(.usageTotal).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(L("%@ tokens", today.tokens)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(width: 103, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
                     self.plot(plotted)
                         .chartYScale(domain: 0...(peak > 0 ? peak : 1))
-                    if peak > 0, let currency = self.dashboard.currencyCode {
+                    if self.dashboard.codexCostRows.isEmpty, peak > 0, let currency = self.dashboard.currencyCode {
                         Text(UsageFormatter.compactCurrencyString(peak, currencyCode: currency))
                             .font(.caption2).foregroundStyle(.secondary)
                     }

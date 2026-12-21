@@ -93,11 +93,12 @@ struct CodexFocusDetails: View {
                     LabeledContent(kpi.title) { Text(kpi.value).font(.menuValue) }
                 }
             } else {
+                let start = dashboard.points.contains { $0.value != nil } ? 1 : 0
                 HStack(alignment: .top, spacing: 8) {
-                    ForEach(dashboard.codexCostRows.indices, id: \.self) { index in
+                    ForEach(dashboard.codexCostRows.indices.dropFirst(start), id: \.self) { index in
                         let row = dashboard.codexCostRows[index]
                         let alignment: HorizontalAlignment = switch index {
-                        case 0: .leading
+                        case start: .leading
                         case dashboard.codexCostRows.count - 1: .trailing
                         default: .center
                         }

@@ -231,18 +231,26 @@ model-generic token label while the rendered menu-bar prefix and accessibility l
 
 ## Menu card
 
-Compare the [Focus popup](screenshots/codex-focus-details-dark.png),
+Compare the [Focus popup](screenshots/focus-popup-dark.png),
 [provider card](screenshots/usage-menu-light.png) and credit history in
 [light](screenshots/credits-history-light.png) and [dark](screenshots/credits-history-dark.png) appearances.
 These previews use synthetic data.
 
 - The popup uses a 16-point inset for provider cards, Overview, compact accounts and detail views.
-  Simple quotas have a small ring next to the labeled percentage. The ring follows the configured
-  used or remaining value and provider tint. Pace, warning and workday markers keep their linear
+  Two simple quotas share a dial with separate labels and reset times. Single and compact rows
+  keep small rings. Percentages follow the configured used or remaining convention. Pace, warning and workday markers keep their linear
   scale, as do synthetic credit lanes. Recent providers in Focus show remaining allowance.
-- Account switches use the same subdued selection background as provider tabs. Storage, service status,
-  usage breakdown and credit history use labeled headings on the menu background. Chart hover details
-  and totals use rounded digits. Native menu actions keep their keyboard shortcuts.
+- [Storage](screenshots/storage-menu-dark.png) shows each folder’s share of the total. Hover over a folder
+  to identify its arc and byte count. Copy its path from the row or expand Other for smaller folders.
+  Expand Cleanup ideas for the consequences of clearing each path. [Light appearance](screenshots/storage-menu-light.png)
+- [Usage](screenshots/usage-dark.png) ranks services by credits. Days without service details appear
+  under Other when the feed includes both kinds of days. [Status](screenshots/status-dark.png) shows the
+  operational count and lists affected services first. Expand a group to inspect its members.
+- [Cost history](screenshots/cost-dark.png) shows the estimate and tokens above the display selector.
+  Hover over the chart for daily details. [Overview](screenshots/overview-dark.png) shows how many
+  subscriptions have spend data. Plan history pairs the selected window with its utilization dial.
+- The selected account has a tinted outline. System Account keeps native selection and checkmarks.
+  Menu actions retain their keyboard shortcuts.
 - Cards with a history submenu show the active menu selection; deselecting the card clears it. Credits and other sections are separate menu items, so selecting usage does not highlight them.
 - Two-column statistics headings wrap to keep the full localized label readable, including estimated current-window tokens.
 - Provider-specific rows with resets (countdown by default; optional absolute clock display). Primary, secondary,

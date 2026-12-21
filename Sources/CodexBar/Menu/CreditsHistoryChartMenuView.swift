@@ -35,6 +35,24 @@ struct CreditsHistoryChartMenuView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityLabel(L("No credits history data available."))
             } else {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(String(format: L("Last %d days"), 30)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(model.totalCreditsUsed?.formatted(.number.precision(.fractionLength(0...2))) ?? "—")
+                            .font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
+                        Text(L("credits")).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if let peak = Self.peakPoint(model: model) {
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Label(L("Peak"), systemImage: "arrow.up.right").font(.subheadline)
+                            Text(peak.creditsUsed.formatted(.number.precision(.fractionLength(0...2))))
+                                .font(.usageTotal)
+                            Text(peak.date, format: .dateTime.month(.abbreviated).day())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
                 Chart {
                     ForEach(model.points) { point in
                         BarMark(
@@ -42,15 +60,9 @@ struct CreditsHistoryChartMenuView: View {
                             y: .value(L("Credits used"), point.creditsUsed),
                             width: .ratio(ChartBarHoverSelection.barWidthRatio))
                             .foregroundStyle(Self.barColor)
-                    }
-                    if let peak = Self.peakPoint(model: model) {
-                        let capStart = max(peak.creditsUsed - model.maxCreditsUsed * 0.05, 0)
-                        BarMark(
-                            x: .value(L("Day"), peak.date, unit: .day),
-                            yStart: .value(L("Cap start"), capStart),
-                            yEnd: .value(L("Cap end"), peak.creditsUsed),
-                            width: .ratio(ChartBarHoverSelection.barWidthRatio))
-                            .foregroundStyle(Color(nsColor: .systemYellow))
+                            .cornerRadius(3)
+                            .opacity(self.selectedDayKey == nil ||
+                                model.pointsByDayKey[self.selectedDayKey ?? ""]?.date == point.date ? 1 : 0.4)
                     }
                 }
                 .chartYAxis(.hidden)
@@ -68,7 +80,7 @@ struct CreditsHistoryChartMenuView: View {
                 }
                 .chartXScale(range: .plotDimension(padding: ChartAxisLabelLayout.dateLabelEdgePadding))
                 .chartLegend(.hidden)
-                .frame(height: 130)
+                .frame(height: 98)
                 .accessibilityLabel(L("Credits history chart"))
                 .accessibilityValue(
                     model.points.isEmpty
@@ -82,16 +94,9 @@ struct CreditsHistoryChartMenuView: View {
                 }
 
                 DailyBarChartDetailLines(detail: DailyBarChartDetailLines.detailLines(
-                    dayKey: self.selectedDayKey,
+                    dayKey: self.selectedDayKey ?? model.selectableDayDates.last?.key,
                     breakdownByDayKey: model.breakdownByDayKey,
                     primary: { String(format: L("%@: %@ credits"), $0, $1) }))
-
-                if let total = model.totalCreditsUsed {
-                    Text(String(
-                        format: L("Total (30d): %@ credits"),
-                        total.formatted(.number.precision(.fractionLength(0...2)))))
-                        .font(.menuValue)
-                }
             }
         }
         .padding(.horizontal, 16)
@@ -107,7 +112,6 @@ struct CreditsHistoryChartMenuView: View {
         let axisDates: [Date]
         let peakKey: String?
         let totalCreditsUsed: Double?
-        let maxCreditsUsed: Double
     }
 
     private static let barColor = LinearGradient(colors: [.teal, .indigo], startPoint: .top, endPoint: .bottom)
@@ -131,7 +135,6 @@ struct CreditsHistoryChartMenuView: View {
 
         var totalCreditsUsed: Double = 0
         var peak: (key: String, creditsUsed: Double)?
-        var maxCreditsUsed: Double = 0
 
         for day in sorted {
             guard let date = DailyBarChartDetailLines.dateFromDayKey(day.day) else { continue }
@@ -148,7 +151,6 @@ struct CreditsHistoryChartMenuView: View {
                 } else {
                     peak = (day.day, day.totalCreditsUsed)
                 }
-                maxCreditsUsed = max(maxCreditsUsed, day.totalCreditsUsed)
             }
         }
 
@@ -165,8 +167,7 @@ struct CreditsHistoryChartMenuView: View {
             selectableDayDates: selectableDayDates,
             axisDates: axisDates,
             peakKey: peak?.key,
-            totalCreditsUsed: totalCreditsUsed > 0 ? totalCreditsUsed : nil,
-            maxCreditsUsed: maxCreditsUsed)
+            totalCreditsUsed: totalCreditsUsed > 0 ? totalCreditsUsed : nil)
     }
 
     private static func peakPoint(model: Model) -> Point? {

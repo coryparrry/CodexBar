@@ -396,6 +396,8 @@ extension UsageMenuCardView.Model {
             (current.resetText == nil) == (candidate.resetText == nil) &&
             (current.detailText == nil) == (candidate.detailText == nil) &&
             current.cardStyle == candidate.cardStyle &&
+            (current.dailyTargetText != nil || candidate.dailyTargetText == nil) &&
+            (!(0...100).contains(current.percent) || (0...100).contains(candidate.percent)) &&
             // A measured scale can lose its marker in place. A ring has no room to add a scale.
             (!current.usesMenuRing || candidate.usesMenuRing) &&
             (candidate.linePresentation(title: candidate.title).metaText == nil ||

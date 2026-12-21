@@ -1,5 +1,6 @@
 import CodexBarCore
 import Foundation
+import SwiftUI
 import Testing
 @testable import CodexBar
 
@@ -18,51 +19,21 @@ struct StorageBreakdownSegmentTests {
         ])
         #expect(view._segmentBytesForTesting == [1, 2, 3, 4, 5, 6, 7, 27])
         #expect(view._overflowNamesForTesting == ["item-8", "item-9", "item-10"])
-        #expect(view._overflowExpansionHeightForTesting == 68)
         #expect(view.copyablePaths == components.map(\.path))
     }
 
     @Test @MainActor
-    func `segment widths fill bar and keep tiny values visible`() {
-        let components = [
-            ProviderStorageFootprint.Component(path: "/tmp/large", totalBytes: 1_000_000),
-            ProviderStorageFootprint.Component(path: "/tmp/tiny", totalBytes: 1),
-            ProviderStorageFootprint.Component(path: "/tmp/zero", totalBytes: 0),
-        ]
-        let view = StorageBreakdownMenuView(
-            footprint: Self.footprint(components: components),
-            width: 310)
-        let widths = view._segmentWidthsForTesting(barWidth: 100)
-
-        #expect(widths.count == 3)
-        #expect(abs(widths.reduce(0, +) - 100) < 0.001)
-        #expect(widths.allSatisfy { $0 >= 2 })
-    }
-
-    @Test @MainActor
-    func `narrow bar divides width without overflow`() {
-        let components = (1...8).map { index in
-            ProviderStorageFootprint.Component(path: "/tmp/item-\(index)", totalBytes: 1)
-        }
-        let view = StorageBreakdownMenuView(
-            footprint: Self.footprint(components: components),
-            width: 310)
-        let widths = view._segmentWidthsForTesting(barWidth: 8)
-
-        #expect(widths == Array(repeating: 1, count: 8))
-        #expect(widths.reduce(0, +) == 8)
-    }
-
-    @Test @MainActor
-    func `zero byte components evenly fill bar`() {
-        let components = (1...4).map { index in
-            ProviderStorageFootprint.Component(path: "/tmp/item-\(index)", totalBytes: 0)
-        }
-        let view = StorageBreakdownMenuView(
-            footprint: Self.footprint(components: components),
-            width: 310)
-
-        #expect(view._segmentWidthsForTesting(barWidth: 100) == [25, 25, 25, 25])
+    func `dial uses actual byte shares including tiny and empty paths`() {
+        let ranges = MenuDistributionDial<EmptyView>.ranges([1_000_000, 1, 0])
+        #expect(ranges.count == 3)
+        #expect(ranges[0].upperBound > 0.99999)
+        #expect(!ranges[1].isEmpty)
+        #expect(ranges[1].upperBound == 1)
+        #expect(ranges[2].isEmpty)
+        let empty = MenuDistributionDial<EmptyView>.ranges([0, -1, .nan])
+        #expect(empty == [0..<0, 0..<0, 0..<0])
+        let extreme = MenuDistributionDial<EmptyView>.ranges([Double(Int64.max), Double(Int64.max)])
+        #expect(extreme == [0..<0.5, 0.5..<1])
     }
 
     @Test @MainActor
@@ -71,27 +42,8 @@ struct StorageBreakdownSegmentTests {
             ProviderStorageFootprint.Component(path: "/tmp/negative", totalBytes: -10),
             ProviderStorageFootprint.Component(path: "/tmp/positive", totalBytes: 10),
         ]
-        let view = StorageBreakdownMenuView(
-            footprint: Self.footprint(components: components),
-            width: 310)
-
+        let view = StorageBreakdownMenuView(footprint: Self.footprint(components: components), width: 310)
         #expect(view._segmentBytesForTesting == [0, 10])
-        #expect(view._segmentWidthsForTesting(barWidth: 100).allSatisfy { $0 >= 2 })
-    }
-
-    @Test @MainActor
-    func `extreme component sizes still fill exactly one bar`() {
-        let components = [
-            ProviderStorageFootprint.Component(path: "/tmp/first", totalBytes: .max),
-            ProviderStorageFootprint.Component(path: "/tmp/second", totalBytes: .max),
-        ]
-        let view = StorageBreakdownMenuView(
-            footprint: Self.footprint(components: components),
-            width: 310)
-        let widths = view._segmentWidthsForTesting(barWidth: 100)
-
-        #expect(abs(widths.reduce(0, +) - 100) < 0.001)
-        #expect(widths == [50, 50])
     }
 
     private static func footprint(

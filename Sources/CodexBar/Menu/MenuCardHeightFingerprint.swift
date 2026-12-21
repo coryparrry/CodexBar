@@ -25,6 +25,7 @@ extension UsageMenuCardView.Model {
             MenuCardHeightFingerprint.field("creditsCopy", self.creditsHintCopyText),
             "limitResetCredits=\(self.limitResetCredits?.heightFingerprint ?? "")",
             "cloudCredits=\(self.cloudCredits?.heightFingerprint ?? "")",
+            "paired=\(MenuQuotaPair.supports(self.metrics))",
             "metrics=\(MenuCardHeightFingerprint.join(self.metrics.map(\.heightFingerprint)))",
             "notes=\(notesFingerprint)",
             "providerDetails=\(self.providerDetails.heightFingerprint)",

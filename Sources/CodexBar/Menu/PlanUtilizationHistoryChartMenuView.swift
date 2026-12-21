@@ -5,8 +5,8 @@ import SwiftUI
 @MainActor
 struct PlanUtilizationHistoryChartMenuView: View {
     private enum Layout {
-        static let chartHeight: CGFloat = 130
-        static let detailHeight: CGFloat = 16
+        static let chartHeight: CGFloat = 96
+        static let detailHeight: CGFloat = 60
         static let emptyStateHeight: CGFloat = chartHeight + detailHeight
         static let maxPoints = 30
         static let xDomain = -0.5...(Double(maxPoints) - 0.5)
@@ -128,6 +128,16 @@ struct PlanUtilizationHistoryChartMenuView: View {
                 .frame(height: Layout.emptyStateHeight)
             } else {
                 let selected = self.selectedPointID.flatMap { id in model.points.first { $0.id == id } }
+                let point = selected ?? model.points.last
+                HStack(spacing: 14) {
+                    MenuDistributionDial(slices: Self.slices(for: point), diameter: 50) {
+                        Image(systemName: "clock.arrow.circlepath")
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(effectiveSelectedSeries?.title ?? L("Plan Usage")).foregroundStyle(.secondary)
+                        Text(Self.detailLine(point: point)).font(.menuValue).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
                 Chart { self.utilizationChartContent(model: model, selected: selected) }
                     .chartXScale(
                         domain: Layout.xDomain,
@@ -163,12 +173,6 @@ struct PlanUtilizationHistoryChartMenuView: View {
                             .contentShape(Rectangle())
                         }
                     }
-
-                Text(Self.detailLine(point: selected ?? model.points.last))
-                    .font(.system(.caption, design: .rounded, weight: .semibold).monospacedDigit())
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(height: Layout.detailHeight, alignment: .leading)
             }
         }
         .padding(.horizontal, 16)
@@ -709,6 +713,12 @@ struct PlanUtilizationHistoryChartMenuView: View {
 }
 
 extension PlanUtilizationHistoryChartMenuView {
+    private static func slices(for point: Point?) -> [MenuDistributionDial<Image>.Slice] {
+        guard let point, point.isObserved else { return [] }
+        let used = min(100, max(0, point.usedPercent))
+        return [.init(value: used, color: .teal), .init(value: 100 - used, color: .primary.opacity(0.08))]
+    }
+
     private nonisolated static func detailLine(point: Point?) -> String {
         guard let point else {
             return "-"

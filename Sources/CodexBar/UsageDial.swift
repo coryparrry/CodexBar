@@ -27,16 +27,7 @@ struct UsageDial<Center: View>: View {
     var body: some View {
         let single = self.rings.count == 1
         ZStack {
-            Canvas { context, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                context.translateBy(x: center.x, y: center.y)
-                for tick in 0..<60 {
-                    let major = tick.isMultiple(of: 5)
-                    let mark = CGRect(x: -0.5, y: -center.y, width: 1, height: major ? 4 : 2)
-                    context.fill(Path(mark), with: .color(.primary.opacity(major ? 0.55 : 0.22)))
-                    context.rotate(by: .degrees(6))
-                }
-            }
+            UsageDialTicks()
             ForEach(self.rings.indices, id: \.self) { index in
                 self.arc(self.rings[index], single: single)
                     .padding(CGFloat(index) * 11 + 11)
@@ -70,6 +61,21 @@ struct UsageDial<Center: View>: View {
                     .frame(maxHeight: .infinity, alignment: .top)
                     .offset(y: -2)
                     .rotationEffect(.degrees(360 * fraction))
+            }
+        }
+    }
+}
+
+struct UsageDialTicks: View {
+    var body: some View {
+        Canvas { context, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            context.translateBy(x: center.x, y: center.y)
+            for tick in 0..<60 {
+                let major = tick.isMultiple(of: 5)
+                let mark = CGRect(x: -0.5, y: -center.y, width: 1, height: major ? 4 : 2)
+                context.fill(Path(mark), with: .color(.primary.opacity(major ? 0.55 : 0.22)))
+                context.rotate(by: .degrees(6))
             }
         }
     }

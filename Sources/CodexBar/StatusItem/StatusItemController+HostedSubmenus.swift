@@ -452,22 +452,23 @@ extension StatusItemController {
         let maxHeight = self.storageBreakdownMenuMaxHeight()
         final class HostingRelay {
             weak var hosting: MenuHostingView<StorageBreakdownMenuView>?
-            var collapsedHeight: CGFloat = 1
         }
         let relay = HostingRelay()
         let view = StorageBreakdownMenuView(
             footprint: footprint,
             width: width,
             maxHeight: maxHeight,
-            onExpansionHeightChange: { additionalHeight in
-                relay.hosting?.applyMeasuredHeight(
-                    width: width,
-                    height: min(maxHeight, relay.collapsedHeight + additionalHeight))
+            onHeightChange: { height in
+                DispatchQueue.main.async {
+                    guard let hosting = relay.hosting, height > 0,
+                          abs(hosting.frame.height - height) > 0.5 else { return }
+                    hosting.applyMeasuredHeight(width: width, height: height)
+                }
             })
         let hosting = MenuHostingView(rootView: view)
         relay.hosting = hosting
-        relay.collapsedHeight = self.hostedSubviewFittingHeight(for: hosting, width: width)
-        hosting.applyMeasuredHeight(width: width, height: relay.collapsedHeight)
+        let initialHeight = self.hostedSubviewFittingHeight(for: hosting, width: width)
+        hosting.applyMeasuredHeight(width: width, height: initialHeight)
 
         self.appendHostedSubviewItem(
             to: submenu,

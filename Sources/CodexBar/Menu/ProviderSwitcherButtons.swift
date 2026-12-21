@@ -7,7 +7,8 @@ final class PaddedToggleButton: NSButton {
         self.isAccountButton = true
         self.state = selected ? .on : .off
         self.contentTintColor = selected ? .labelColor : .secondaryLabelColor
-        self.layer?.cornerRadius = 10
+        self.layer?.cornerRadius = 12
+        self.layer?.borderWidth = selected ? 1 : 0
         self.updateAccountBackground()
     }
 
@@ -18,7 +19,8 @@ final class PaddedToggleButton: NSButton {
 
     private func updateAccountBackground() {
         self.effectiveAppearance.performAsCurrentDrawingAppearance {
-            self.layer?.backgroundColor = self.state == .on ? NSColor.labelColor.withAlphaComponent(0.14).cgColor : nil
+            self.layer?.borderColor = NSColor.systemTeal.withAlphaComponent(0.6).cgColor
+            self.layer?.backgroundColor = self.state == .on ? NSColor.systemTeal.withAlphaComponent(0.14).cgColor : nil
         }
     }
 

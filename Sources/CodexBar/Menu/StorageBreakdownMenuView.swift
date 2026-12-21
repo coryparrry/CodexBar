@@ -6,25 +6,27 @@ struct StorageBreakdownMenuView: View {
     let footprint: ProviderStorageFootprint
     let width: CGFloat
     let maxHeight: CGFloat
-    let onExpansionHeightChange: ((CGFloat) -> Void)?
+    let onHeightChange: ((CGFloat) -> Void)?
 
     @State private var otherExpanded = false
+    @State private var showsCleanup = false
+    @State private var hoveredID: String?
 
     init(
         footprint: ProviderStorageFootprint,
         width: CGFloat,
         maxHeight: CGFloat = 560,
-        onExpansionHeightChange: ((CGFloat) -> Void)? = nil)
+        onHeightChange: ((CGFloat) -> Void)? = nil)
     {
         self.footprint = footprint
         self.width = width
         self.maxHeight = maxHeight
-        self.onExpansionHeightChange = onExpansionHeightChange
+        self.onHeightChange = onHeightChange
     }
 
-    /// One entry in the segmented bar and its matching legend row. Overflow components past the row
+    /// One entry in the storage dial and its matching legend row. Overflow components past the row
     /// budget collapse into a single trailing "Other" segment with no copyable path of its own.
-    private struct Segment: Identifiable {
+    struct Segment: Identifiable {
         let id: String
         let name: String
         let bytes: Int64
@@ -34,21 +36,6 @@ struct StorageBreakdownMenuView: View {
 
     /// How many legend rows we let the breakdown show before collapsing the tail into "Other".
     private static let maxRows = 8
-
-    private static let segmentPalette: [Color] = [
-        .teal,
-        .indigo,
-        Color(red: 0.30, green: 0.78, blue: 0.47),
-        Color(red: 0.66, green: 0.42, blue: 0.93),
-        Color(red: 0.95, green: 0.74, blue: 0.22),
-        Color(red: 0.92, green: 0.36, blue: 0.55),
-        Color(red: 0.27, green: 0.76, blue: 0.82),
-    ]
-
-    private static let otherColor = Color(nsColor: .tertiaryLabelColor)
-    private static let overflowRowHeight: CGFloat = 18
-    private static let overflowRowSpacing: CGFloat = 4
-    private static let overflowTopSpacing: CGFloat = 6
 
     var cleanupRecommendations: [ProviderStorageRecommendation] {
         self.footprint.cleanupRecommendations
@@ -60,17 +47,21 @@ struct StorageBreakdownMenuView: View {
     }
 
     /// Visible components mapped to colored segments, with any tail beyond `maxRows` folded into a
-    /// single "Other" entry so the bar and legend never exceed the row budget.
+    /// single "Other" entry so the dial and legend never exceed the row budget.
     private var segments: [Segment] {
-        let components = self.footprint.components
-        let overflow = self.overflowComponents
+        Self.segments(for: self.footprint)
+    }
+
+    static func segments(for footprint: ProviderStorageFootprint) -> [Segment] {
+        let components = footprint.components
+        let overflow = Self.overflow(in: footprint)
         let visible = components.dropLast(overflow.count)
         let segments = visible.enumerated().map { index, component in
             Segment(
                 id: component.id,
                 name: component.name,
                 bytes: max(component.totalBytes, 0),
-                color: Self.segmentPalette[index % Self.segmentPalette.count],
+                color: MenuDistributionPalette.color(index),
                 path: component.path)
         }
         guard !overflow.isEmpty else { return segments }
@@ -85,29 +76,31 @@ struct StorageBreakdownMenuView: View {
                 id: "__other__",
                 name: String(format: L("Other (%d items)"), overflow.count),
                 bytes: otherBytes,
-                color: Self.otherColor,
+                color: .secondary,
                 path: nil),
         ]
     }
 
     /// The components folded into the trailing "Other" segment, revealed when it is expanded.
     private var overflowComponents: ArraySlice<ProviderStorageFootprint.Component> {
-        let components = self.footprint.components
-        guard components.count > Self.maxRows else { return [] }
-        return components.dropFirst(Self.maxRows - 1)
+        Self.overflow(in: self.footprint)
     }
 
-    private var overflowExpansionHeight: CGFloat {
-        let count = CGFloat(self.overflowComponents.count)
-        guard count > 0 else { return 0 }
-        return Self.overflowTopSpacing
-            + count * Self.overflowRowHeight
-            + (count - 1) * Self.overflowRowSpacing
+    private static func overflow(in footprint: ProviderStorageFootprint)
+    -> ArraySlice<ProviderStorageFootprint.Component> {
+        let components = footprint.components
+        guard components.count > Self.maxRows else { return [] }
+        return components.dropFirst(Self.maxRows - 1)
     }
 
     var body: some View {
         ScrollView(.vertical) {
             self.content
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    ceil(proxy.size.height)
+                } action: { height in
+                    self.onHeightChange?(min(height, self.maxHeight))
+                }
         }
         .scrollIndicators(.visible)
         .frame(
@@ -120,34 +113,43 @@ struct StorageBreakdownMenuView: View {
 
     private var content: some View {
         let segments = self.segments
-        return VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
+        let recommendations = self.cleanupRecommendations
+        let total = segments.reduce(0.0) { $0 + Double($1.bytes) }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
                 MenuDetailHeading(title: L("Storage"), symbol: "internaldrive")
-                Text(String(format: L("Total: %@"), UsageFormatter.byteCountStringLong(self.footprint.totalBytes)))
-                    .font(.menuValue)
+                Spacer()
+                Text(ProviderDescriptorRegistry.descriptor(for: self.footprint.provider).metadata.displayName)
+                    .lineLimit(1).usageBadge()
             }
-
             if segments.isEmpty {
-                Text(L("No local data found"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Text(L("No local data found")).font(.subheadline).foregroundStyle(.secondary)
             } else {
-                self.segmentedBar(segments)
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(segments) { segment in
-                        self.legendRow(segment)
-                    }
+                self.summary(segments, total: total)
+                Divider()
+                ForEach(segments) { segment in
+                    self.legendRow(segment, total: total)
                 }
             }
-
-            if !self.cleanupRecommendations.isEmpty {
+            if !recommendations.isEmpty {
                 Divider()
-                    .padding(.vertical, 2)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(L("Cleanup ideas"))
-                        .font(.body)
-                        .fontWeight(.medium)
-                    ForEach(self.cleanupRecommendations) { recommendation in
+                Button {
+                    self.showsCleanup.toggle()
+                } label: {
+                    HStack(spacing: 7) {
+                        Label(L("Cleanup ideas"), systemImage: "sparkles")
+                            .font(.headline)
+                        Spacer()
+                        Text(recommendations.count, format: .number).usageBadge()
+                        Image(systemName: self.showsCleanup ? "chevron.down" : "chevron.right")
+                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(self.showsCleanup ? L("Collapse") : L("Expand"))
+                if self.showsCleanup {
+                    ForEach(recommendations) { recommendation in
                         self.recommendationRow(recommendation)
                     }
                 }
@@ -164,34 +166,37 @@ struct StorageBreakdownMenuView: View {
         .codexBarLocalized()
     }
 
-    private func segmentedBar(_ segments: [Segment]) -> some View {
-        let total = segments.reduce(0.0) { $0 + Double($1.bytes) }
-        return GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(Color(nsColor: .quaternaryLabelColor))
-                HStack(spacing: 0) {
-                    ForEach(segments) { segment in
-                        Rectangle()
-                            .fill(segment.color)
-                            .frame(width: Self.segmentWidth(
-                                segment, count: segments.count, total: total, barWidth: proxy.size.width))
-                    }
+    private func summary(_ segments: [Segment], total: Double) -> some View {
+        let selection = segments.firstIndex { $0.id == self.hoveredID }
+        let selected = selection.map { segments[$0] }
+        let amount = selected?.bytes ?? self.footprint.totalBytes
+        return HStack(spacing: 14) {
+            MenuDistributionDial(
+                slices: segments.map { .init(value: Double($0.bytes), color: $0.color) },
+                selection: selection)
+            {
+                if let selected, total > 0 {
+                    Text(Self.share(selected.bytes, total: total)).font(.menuValue)
+                } else if let icon = ProviderBrandIcon.image(for: self.footprint.provider) {
+                    Image(nsImage: icon).resizable().scaledToFit().frame(width: 24, height: 24)
+                } else {
+                    Image(systemName: "internaldrive").font(.title2)
                 }
             }
-            .clipShape(Capsule())
+            VStack(alignment: .leading, spacing: 4) {
+                Text(selected?.name ?? L("This Mac")).font(.headline)
+                    .lineLimit(1).truncationMode(.middle)
+                Text(UsageFormatter.byteCountString(amount))
+                    .font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.65)
+            }
         }
-        .frame(height: 7)
+        .accessibilityElement(children: .combine)
     }
 
-    /// Each segment gets at least `minWidth` so tiny components stay visible, with the remaining width
-    /// shared by byte proportion. Reserving the minimums (rather than flooring each width with `max`)
-    /// keeps the segments summing to exactly `barWidth`, so none get clipped off the capsule's end.
-    private static func segmentWidth(_ segment: Segment, count: Int, total: Double, barWidth: CGFloat) -> CGFloat {
-        let minWidth: CGFloat = 2
-        let reserved = minWidth * CGFloat(count)
-        guard total > 0, barWidth > reserved else { return barWidth / CGFloat(count) }
-        return minWidth + (barWidth - reserved) * CGFloat(Double(segment.bytes) / total)
+    private static func share(_ bytes: Int64, total: Double) -> String {
+        guard total > 0 else { return "—" }
+        return (Double(bytes) / total).formatted(.percent.precision(.fractionLength(0...1)))
     }
 
     private func byteCount(_ bytes: Int64) -> some View {
@@ -201,7 +206,7 @@ struct StorageBreakdownMenuView: View {
             .lineLimit(1)
     }
 
-    private func legendRow(_ segment: Segment) -> some View {
+    private func legendRow(_ segment: Segment, total: Double) -> some View {
         let isOther = segment.path == nil
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -214,14 +219,24 @@ struct StorageBreakdownMenuView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(segment.path ?? segment.name)
-                    .layoutPriority(1)
-                Spacer()
+                Spacer(minLength: 0)
+                Text(Self.share(segment.bytes, total: total))
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+                Text(UsageFormatter.byteCountString(segment.bytes)).font(.menuValue)
+                    .fixedSize().frame(minWidth: 64, alignment: .trailing)
                 if let path = segment.path {
                     StoragePathCopyButton(path: path)
                 } else {
                     self.otherExpandButton
                 }
-                self.byteCount(segment.bytes)
+            }
+            .contentShape(Rectangle())
+            .onHover { inside in
+                if inside {
+                    self.hoveredID = segment.id
+                } else if self.hoveredID == segment.id {
+                    self.hoveredID = nil
+                }
             }
             if isOther, self.otherExpanded {
                 self.overflowList
@@ -232,7 +247,6 @@ struct StorageBreakdownMenuView: View {
     private var otherExpandButton: some View {
         Button {
             self.otherExpanded.toggle()
-            self.onExpansionHeightChange?(self.otherExpanded ? self.overflowExpansionHeight : 0)
         } label: {
             Image(systemName: self.otherExpanded ? "chevron.down" : "chevron.right")
                 .font(.caption2.weight(.semibold))
@@ -269,9 +283,8 @@ struct StorageBreakdownMenuView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
                 Text(L(recommendation.title))
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .lineLimit(1)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 self.byteCount(recommendation.bytes)
             }
@@ -289,7 +302,6 @@ struct StorageBreakdownMenuView: View {
             Text(L(recommendation.consequence))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -307,16 +319,6 @@ extension StorageBreakdownMenuView {
 
     var _overflowNamesForTesting: [String] {
         self.overflowComponents.map(\.name)
-    }
-
-    var _overflowExpansionHeightForTesting: CGFloat {
-        self.overflowExpansionHeight
-    }
-
-    func _segmentWidthsForTesting(barWidth: CGFloat) -> [CGFloat] {
-        let segments = self.segments
-        let total = segments.reduce(0.0) { $0 + Double($1.bytes) }
-        return segments.map { Self.segmentWidth($0, count: segments.count, total: total, barWidth: barWidth) }
     }
 }
 #endif

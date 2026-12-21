@@ -39,7 +39,24 @@ struct StatusComponentsMenuView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             MenuDetailHeading(title: L("Status"), symbol: "waveform.path.ecg")
-            ForEach(self.components) { component in
+            let healthy = self.components.filter { $0.indicator == .none }
+            let affected = self.components.filter { $0.indicator != .none }
+            HStack(spacing: 16) {
+                MenuDistributionDial(slices: (affected + healthy).map {
+                    .init(value: 1, color: $0.indicator.dotColor)
+                }, diameter: 78) {
+                    Image(systemName: affected.isEmpty ? "checkmark" : "waveform.path.ecg")
+                        .font(.title2.bold())
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(healthy.count) / \(self.components.count)")
+                        .font(.system(size: 25, weight: .bold, design: .rounded)).monospacedDigit()
+                    Text(L("status_operational")).font(.headline).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Divider().padding(.vertical, 4)
+            ForEach(affected + healthy) { component in
                 if component.isGroup {
                     self.groupRow(component)
                 } else {
@@ -77,10 +94,11 @@ struct StatusComponentsMenuView: View {
             }
             Spacer(minLength: 16)
             Text(component.statusLabel)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(component.indicator == .none ? Color.secondary : Color.primary)
                 .lineLimit(1)
         }
+        .padding(.vertical, 3)
         .padding(.leading, indented ? 17 : 0)
     }
 

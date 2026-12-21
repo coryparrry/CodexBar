@@ -647,6 +647,10 @@ private struct UsageMenuCardUsageContentView: View {
                 }
                 self.groupHeader("Agent Plan")
                 self.metricRows(split.agent)
+            } else if !self.compactMetrics, MenuQuotaPair.supports(self.layoutModel.metrics),
+                      MenuQuotaPair.supports(self.model.metrics)
+            {
+                MenuQuotaPair(model: self.model)
             } else {
                 self.metricRows(self.model.metrics)
             }

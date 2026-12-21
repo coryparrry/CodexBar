@@ -781,8 +781,12 @@ extension StatusItemController {
                     }
                     let submenu = NSMenu(title: title)
                     submenu.autoenablesItems = false
+                    submenu.addItem(.sectionHeader(title: title))
                     for submenuItem in submenuItems {
                         let child = NSMenuItem(title: submenuItem.title, action: nil, keyEquivalent: "")
+                        child.image = NSImage(
+                            systemSymbolName: submenuItem.isChecked ? "person.crop.circle.fill" : "person.crop.circle",
+                            accessibilityDescription: nil)
                         child.state = submenuItem.isChecked ? .on : .off
                         child.isEnabled = submenuItem.isEnabled
                         if let action = submenuItem.action {

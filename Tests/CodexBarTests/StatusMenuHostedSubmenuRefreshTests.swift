@@ -115,6 +115,10 @@ struct StatusMenuHostedSubmenuRefreshTests {
 
     @Test
     func `storage native row preserves its plain menu title`() throws {
+        let previousRendering = StatusItemController.menuCardRenderingEnabled
+        StatusItemController.menuCardRenderingEnabled = false
+        defer { StatusItemController.menuCardRenderingEnabled = previousRendering }
+
         let settings = Self.makeSettings()
         settings.providerStorageFootprintsEnabled = true
         let fetcher = UsageFetcher()

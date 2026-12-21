@@ -1,4 +1,5 @@
 import AppKit
+import Charts
 import CodexBarCore
 import SwiftUI
 
@@ -237,13 +238,26 @@ struct CodexFocusWebSummary: View {
     var body: some View {
         let summary = OpenAIDashboardDailyBreakdown.recentUsageSummary(from: self.days, now: self.now)
         if let total = summary.totalCredits {
-            HStack(spacing: 8) {
-                Image(systemName: "chart.bar").frame(width: 17).foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                Text(self.title).font(.headline)
-                Spacer(minLength: 0)
-                Text(L("Total (30d): %@ credits", UsageFormatter.creditsNumberString(from: total)))
-                    .font(.menuValue).multilineTextAlignment(.trailing)
+            HStack(spacing: 12) {
+                Chart(summary.daily, id: \.day) { day in
+                    if let date = DailyBarChartDetailLines.dateFromDayKey(day.day) {
+                        BarMark(
+                            x: .value(L("Day"), date, unit: .day),
+                            y: .value(L("Credits used"), day.totalCreditsUsed))
+                            .foregroundStyle(LinearGradient(
+                                colors: [.teal, .indigo],
+                                startPoint: .top,
+                                endPoint: .bottom))
+                    }
+                }
+                .chartXAxis(.hidden).chartYAxis(.hidden)
+                .frame(width: 85, height: 32)
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(self.title).font(.subheadline).foregroundStyle(.secondary)
+                    Text(L("Total (30d): %@ credits", UsageFormatter.creditsNumberString(from: total)))
+                        .font(.menuValue)
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)

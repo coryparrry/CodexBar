@@ -119,3 +119,66 @@ extension UsageMenuCardView.Model.Metric {
             self.warningMarkerPercents.isEmpty && self.workdayMarkerPercents.isEmpty
     }
 }
+
+/// Keep the measured presentation until the menu closes, even when a refresh removes a marker.
+struct MenuQuotaPair: View {
+    typealias Metric = UsageMenuCardView.Model.Metric
+    let model: UsageMenuCardView.Model
+    @Environment(\.menuItemHighlighted) private var highlighted
+
+    nonisolated static func supports(_ metrics: [Metric]) -> Bool {
+        metrics.count == 2 && metrics.allSatisfy {
+            $0.usesMenuRing && !$0.cardStyle && (0...100).contains($0.percent) &&
+                $0.detailText == nil && $0.dailyTargetText == nil &&
+                $0.linePresentation(title: $0.title).metaText == nil
+        }
+    }
+
+    private func color(_ index: Int) -> Color {
+        if self.highlighted { return MenuHighlightStyle.selectionText }
+        if self.model.metrics[index].retainedMeasurementOverride ?? self.model.showsRetainedMeasurement {
+            return UsageMenuCardView.Model.staleProgressColor
+        }
+        if let custom = ProviderAccentPalette.override(for: self.model.provider) {
+            return Color(red: custom.red, green: custom.green, blue: custom.blue)
+                .opacity(index == 0 ? 1 : 0.7)
+        }
+        return index == 0 ? .teal : .indigo
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            UsageDial(rings: self.model.metrics.indices.map {
+                .init(percent: self.model.metrics[$0].percent, color: self.color($0))
+            }) {
+                if let icon = ProviderBrandIcon.image(for: self.model.provider) {
+                    Image(nsImage: icon).resizable().scaledToFit().frame(width: 22, height: 22)
+                } else {
+                    Image(systemName: "gauge")
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(self.model.metrics.indices, id: \.self) { index in
+                    let metric = self.model.metrics[index]
+                    let title = UsageMenuCardView.popupMetricTitle(provider: self.model.provider, metric: metric)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 5) {
+                            Image(systemName: index == 0 ? "circle.fill" : "circle")
+                                .font(.system(size: 9, weight: .bold)).foregroundStyle(self.color(index))
+                            Text(title).font(.headline)
+                            Spacer(minLength: 0)
+                            Text(metric.percentLabel).font(.menuValue).layoutPriority(1)
+                        }
+                        if let reset = metric.linePresentation(title: title).resetText {
+                            Text(reset).font(.subheadline)
+                                .foregroundStyle(MenuHighlightStyle.secondary(self.highlighted))
+                        }
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .accessibilityElement(children: .combine)
+                    .help(metric.helpText ?? title)
+                }
+            }
+        }
+    }
+}
