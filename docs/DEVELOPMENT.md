@@ -78,6 +78,9 @@ currency, history period and coverage notes. Totals shared across accounts carry
 The Codex rows in `Menu/InlineUsageDashboardContent.swift` pair cost and token totals by period.
 `Menu/CodexSpendTrend.swift` plots the last seven days when any of them have spending, otherwise
 it keeps the full period. Fit the graph to the recorded interval, trimming only unknown leading days.
+Keep the Daily spend plot full width with its peak label. In `Menu/CodexFocusDetails.swift`,
+align Today, Est. Window and Last 30 days beneath it. Check both appearances with
+`CodexFocusTests` for clipped amounts and missing token counts, including when the plot is absent.
 Keep measured zeros, recent gaps and the original period labels. Show a lone reading as a point.
 Check sparse history for gaps, hover values and a readable scale in both appearances.
 Use today’s session tokens even when the latest active day was earlier. Keep lower bounds visible
