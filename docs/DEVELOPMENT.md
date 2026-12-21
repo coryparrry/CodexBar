@@ -31,8 +31,10 @@ read_when:
 The Mac app registers Codex focus as its default. With Codex enabled, `StatusItemController+CodexFocus.swift`
 uses one text-only status item. `Menu/CodexFocusUsage.swift` puts a single remaining percentage inside
 a dial, or labels both rings separately when the session and weekly quotas are active.
-The header, allowance and cost summary share 16-point side insets. Let macOS control native
-action icons. The custom Refresh row uses the same plain text inset as Settings and Quit.
+The header, allowance, plan chart and cost summary share 16-point side insets. Draw them directly
+on the native menu background, including when only the plan chart is available. Keep the blue
+accents on the dial and plotted data. A separate fill or border makes the allowance look detached.
+Let macOS control native action icons. The custom Refresh row uses the same plain text inset as Settings and Quit.
 The session takes priority unless weekly usage blocks it. Weekly and then local monthly quotas
 can supply a missing session. An em dash means there is no current value.
 For a local Codex account, the header and pace labels reuse the redacted menu model.
@@ -52,8 +54,8 @@ switcher, dashboard and eligible credit purchases directly on the
 main menu. It shows one account at a time, even with stacked cards selected in the full layout.
 Fleet-only snapshots must never inherit this Mac’s account or spending data.
 
-Codex focus shows the current plan curve once, beneath the dial. It keeps the spending
-graph below the plan panel. `Menu/QuotaBurndownChartMenuView.swift` draws remaining allowance
+Codex focus shows the current plan curve once, between the dial and spending graph.
+`Menu/QuotaBurndownChartMenuView.swift` draws remaining allowance
 and a dashed pace line even while spending is loading. The saved pace selector stays inline.
 The full menu retains the separate reset history in `Menu/PlanUtilizationHistoryChartMenuView.swift`.
 Keep that history out of the focus card so older weeks never add height.
@@ -65,7 +67,8 @@ configured reporting period. When there is no cost snapshot, the delayed menu-op
 freshness. Respect disabled tracking, Fleet isolation, in-flight scans and existing refresh throttles.
 Never substitute cost data from a different account or invent prices for missing days.
 
-The render tests below cover light and dark appearances, including one, four and fifteen windows.
+The render tests below check transparency and cover light and dark appearances with one, four and fifteen windows.
+Check the dial ticks, pace line and chart labels against both backgrounds in `docs/screenshots/codex-focus-*.png`.
 Check weekly-only height, long window titles, previous-window labels, cost fallback, incident actions
 and account setup. Verify range selection, chart hover and account switching separately in a running app.
 

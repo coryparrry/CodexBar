@@ -109,8 +109,10 @@ struct CodexFocusCard: View {
             }
             if !self.usage.lanes.isEmpty {
                 self.allowance
-            } else if let pace = self.plan {
-                pace.padding(12).background(CodexFocusBackground())
+            }
+            if let plan {
+                Divider()
+                plan
             }
             if let details {
                 CodexFocusDetails(
@@ -143,25 +145,15 @@ struct CodexFocusCard: View {
     }
 
     private var allowance: some View {
-        let single = self.usage.lanes.count == 1
-        return VStack(spacing: 6) {
-            HStack(spacing: 14) {
-                CodexAllowanceDial(usage: self.usage)
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(self.usage.lanes.indices, id: \.self) { index in
-                        self.legend(self.usage.lanes[index], index: index)
-                    }
+        HStack(spacing: 14) {
+            CodexAllowanceDial(usage: self.usage)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(self.usage.lanes.indices, id: \.self) { index in
+                    self.legend(self.usage.lanes[index], index: index)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let pace = self.plan {
-                Divider()
-                pace
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, single ? 8 : 12)
-        .background(CodexFocusBackground())
     }
 
     private func legend(_ lane: CodexFocusUsage.Lane, index: Int) -> some View {
@@ -259,31 +251,5 @@ private struct CodexAllowanceDial: View {
                     .rotationEffect(.degrees(360 * fraction))
             }
         }
-    }
-}
-
-struct CodexFocusBackground: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
-        let dark = self.scheme == .dark
-        shape.fill(dark ? Color(red: 0.075, green: 0.105, blue: 0.2) : Color(red: 0.92, green: 0.95, blue: 1))
-            .overlay {
-                ZStack {
-                    RadialGradient(
-                        colors: [.indigo.opacity(dark ? 0.54 : 0.24), .clear],
-                        center: .init(x: 0.04, y: 1.15),
-                        startRadius: 3,
-                        endRadius: 180)
-                    RadialGradient(
-                        colors: [.cyan.opacity(dark ? 0.32 : 0.18), .clear],
-                        center: .init(x: 0.92, y: -0.32),
-                        startRadius: 0,
-                        endRadius: 155)
-                }
-                .clipShape(shape)
-            }
-            .overlay(shape.strokeBorder(.primary.opacity(0.09), lineWidth: 0.75))
     }
 }

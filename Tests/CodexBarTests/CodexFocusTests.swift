@@ -213,6 +213,34 @@ struct CodexFocusTests {
             progressColor: .teal)
     }
 
+    @Test(arguments: [ColorScheme.light, .dark])
+    func `the allowance leaves the native menu visible around the dial and legend`(scheme: ColorScheme) throws {
+        let snapshot = self.snapshot(self.window(43, minutes: 10080))
+        let card = CodexFocusCard(
+            usage: CodexFocusUsage(snapshot: snapshot, now: self.now),
+            status: "Updated just now",
+            isError: false,
+            recent: [],
+            resetStyle: .countdown,
+            now: self.now)
+        let renderer = ImageRenderer(content: card.frame(width: 336).environment(\.colorScheme, scheme))
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        // Sample the whitespace throughout the card so small layout and font changes are harmless.
+        var transparent = 0
+        var samples = 0
+        for y in stride(from: 0, to: bitmap.pixelsHigh, by: 4) {
+            for x in stride(from: 0, to: bitmap.pixelsWide, by: 4) {
+                samples += 1
+                if let pixel = bitmap.colorAt(x: x, y: y), pixel.alphaComponent < 0.05 {
+                    transparent += 1
+                }
+            }
+        }
+        #expect(transparent > samples * 3 / 4)
+    }
+
     @Test(arguments: ["summary", "details", "weekly"])
     func `render the focus card in both appearances`(variant: String) throws {
         let weekly = variant == "weekly"
