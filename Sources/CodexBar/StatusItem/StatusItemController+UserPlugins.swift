@@ -118,7 +118,7 @@ extension StatusItemController {
                 isRefreshing: self.store.refreshingProviders.contains(plugin.manifest.id),
                 showUsed: self.settings.usageBarsShowUsed,
                 paceVisible: self.settings.paceVisible,
-                resetStyle: self.settings.resetTimeDisplayStyle,
+                resetStyle: self.settings.menuResetTimeDisplayStyle,
                 width: width,
                 onRefresh: { [weak self] in
                     self?.startManualRefresh(
@@ -130,7 +130,7 @@ extension StatusItemController {
             width: width,
             heightCacheScope: plugin.manifest.id.rawValue,
             heightCacheFingerprint: UserPluginMenuCardView.fingerprint(
-                snapshot: snapshot, error: error, resetStyle: self.settings.resetTimeDisplayStyle),
+                snapshot: snapshot, error: error, resetStyle: self.settings.menuResetTimeDisplayStyle),
             containsInteractiveControls: true,
             onClick: onClick)
     }

@@ -839,6 +839,8 @@ extension UsageMenuCardView.Model {
             }
             let statusText: String? = if usageKnown {
                 nil
+            } else if namedWindow.isBlockedByWeeklyLimit {
+                L("Weekly limit reached")
             } else if let resetText {
                 "\(L("Unavailable")) - \(resetText)"
             } else {
@@ -850,6 +852,8 @@ extension UsageMenuCardView.Model {
                     of: #"\s+only\s*$"#, with: "", options: [.regularExpression, .caseInsensitive]))
             } else if input.provider == .doubao, namedWindow.id.contains("-team-") {
                 "\(L(namedWindow.title)) (\(L("Team")))"
+            } else if AntigravityStatusSnapshot.isQuotaSummaryWindowID(namedWindow.id) {
+                AntigravityQuotaFamilyVisibility.localizedTitle(namedWindow.title)
             } else {
                 L(namedWindow.title)
             }

@@ -223,6 +223,9 @@ public struct AntigravityStatusSnapshot: Sendable {
         return sortedGroups.flatMap { group in
             let groupTitle = Self.displayTitle(forQuotaGroup: group)
             let buckets = group.buckets.map { ($0, Self.cadence(for: $0)) }
+            let weeklyLimitReached = buckets.contains { bucket, cadence in
+                cadence.minutes == 10080 && !bucket.disabled && bucket.remainingFraction == 0
+            }
             return buckets.sorted { $0.1.rank < $1.1.rank }.map { bucket, cadence in
                 let window = RateWindow(
                     usedPercent: bucket.remainingFraction.map { 100 - max(0, min(100, $0 * 100)) } ?? 0,
@@ -233,7 +236,9 @@ public struct AntigravityStatusSnapshot: Sendable {
                     id: Self.quotaSummaryWindowIDPrefix + bucket.bucketId,
                     title: "\(groupTitle) \(cadence.title)",
                     window: window,
-                    usageKnown: !bucket.disabled && bucket.remainingFraction != nil)
+                    usageKnown: !bucket.disabled && bucket.remainingFraction != nil,
+                    isBlockedByWeeklyLimit: weeklyLimitReached && cadence.minutes == 300 && bucket.disabled &&
+                        bucket.remainingFraction.map { (0...1).contains($0) } == true)
             }
         }
     }
@@ -251,16 +256,53 @@ public struct AntigravityStatusSnapshot: Sendable {
         if lowercasedTitle.contains("gemini"), !title.contains(where: \.isNumber) {
             return "Gemini"
         }
-        if lowercasedTitle.contains("claude") || lowercasedTitle.contains("gpt") {
-            return "Claude/GPT"
+        // agy can retain an older group name. Only an explicit roster overrides it, never incidental prose.
+        let prefix = "models within this group:"
+        if let description = group.description?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+           description.hasPrefix(prefix)
+        {
+            let roster = description.dropFirst(prefix.count)
+            if roster.split(separator: ",").allSatisfy({ Self.thirdPartyFamilyLabel(in: String($0)) != nil }),
+               let family = Self.thirdPartyFamilyLabel(in: String(roster))
+            {
+                return family
+            }
         }
-        return title.isEmpty ? "Quota" : title
+        return Self.thirdPartyFamilyLabel(in: lowercasedTitle) ?? (title.isEmpty ? "Quota" : title)
+    }
+
+    private static func thirdPartyFamilyLabel(in lowercased: String) -> String? {
+        // Provider-specific by design: Antigravity quota groups name model families, not CodexBar providers.
+        let hasClaude = lowercased.contains("claude")
+        let hasGPT = lowercased.contains("gpt") || lowercased.contains("openai")
+        switch (hasClaude, hasGPT) {
+        case (true, true):
+            return "Claude/GPT"
+        case (true, false):
+            return "Claude"
+        case (false, true):
+            return "GPT"
+        case (false, false):
+            return nil
+        }
+    }
+
+    package static func singleThirdPartyLabel(in snapshot: UsageSnapshot) -> String? {
+        var label: String?
+        for row in snapshot.extraRateWindows ?? [] where AntigravityQuotaFamilyVisibility.knownFamily(
+            windowID: row.id, title: row.title) == .claudeGPT
+        {
+            guard let family = self.thirdPartyFamilyLabel(in: row.title.lowercased()), family != "Claude/GPT",
+                  label == nil || label == family else { return nil }
+            label = family
+        }
+        return label
     }
 
     private static func quotaGroupSortRank(_ group: AntigravityQuotaSummaryGroup) -> Int {
         switch self.displayTitle(forQuotaGroup: group) {
         case "Gemini": 0
-        case "Claude/GPT": 1
+        case "Claude/GPT", "Claude", "GPT": 1
         default: 2
         }
     }
@@ -632,7 +674,7 @@ public enum AntigravityStatusProbeError: LocalizedError, Sendable, Equatable {
         case .timedOut:
             "Antigravity quota request timed out."
         case .authenticationRequired:
-            "Antigravity CLI is signed out. Run agy in a terminal to sign in, then retry."
+            "Antigravity CLI is signed out. Run agy login in a terminal, then refresh."
         case .requiresUpdate:
             "Update agy to v1.5.22 or later to read Antigravity quota."
         }
@@ -681,12 +723,20 @@ public enum AntigravityStatusProbe {
             resetDescription: nil)
     }
 
+    /// agy uses the Unix epoch (or zero time) for an untouched quota with no reset scheduled.
+    static func knownReset(_ date: Date) -> Date? {
+        let timestamp = date.timeIntervalSince1970
+        return timestamp.isFinite && timestamp > 0 ? date : nil
+    }
+
     static func parseDate(_ value: String) -> Date? {
-        if let date = ISO8601DateFormatter().date(from: value) {
-            return date
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if let date = ISO8601DateParser.parse(trimmed) {
+            return Self.knownReset(date)
         }
-        if let seconds = Double(value) {
-            return Date(timeIntervalSince1970: seconds)
+        if let seconds = Double(trimmed), seconds.isFinite {
+            return Self.knownReset(Date(timeIntervalSince1970: seconds))
         }
         return nil
     }

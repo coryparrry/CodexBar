@@ -956,7 +956,11 @@ extension CostUsageStoreTests {
 
 extension CostUsageStoreTests {
     private static let testedPredecessorParserHashes = [
-        "fdcd97c9a8fb5f9d", // Projection work changes preserve parsed rows and retained reports.
+        "26155ed8ca3c5092", // Both parents preserve parsed rows and retained totals.
+        "7457803cf546683f",
+        "119fd7ab8773d0c9", // The main branch before ledger relocation used the same parsed rows.
+        "f3b3b3fcfc6a655f", // The original migration build differs only in scanner comments.
+        "fdcd97c9a8fb5f9d", // File identity and pricing path changes keep parsed rows and reports.
         "75836f2d20628d25", // Missing-parent coverage preserves revision 16 native rows and retained reports.
         "e64dded73fdd3d8f", // 0.87.0: proxy routing preserves parser output and retained report totals.
         "08c0f6e34497a122", // Retain native history while revision 16 reparses bare usage.
@@ -1119,6 +1123,10 @@ extension CostUsageStoreTests {
         let after = await current.readSnapshot()
         var expected = before
         let retainedReportHashes = [
+            "26155ed8ca3c5092",
+            "7457803cf546683f",
+            "119fd7ab8773d0c9",
+            "f3b3b3fcfc6a655f",
             "fdcd97c9a8fb5f9d",
             "75836f2d20628d25",
             "e64dded73fdd3d8f",
