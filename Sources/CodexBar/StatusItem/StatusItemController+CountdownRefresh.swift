@@ -17,6 +17,7 @@ extension StatusItemController {
         var countdownResetDates: [Date] = []
         var absoluteResetDates: [Date] = []
         if self.usesCodexFocus {
+            // Provider-specific by design: refresh at the reset times of the visible Codex rings.
             let usage = self.codexFocusUsage(source: self.menuBarUsageSource(for: .codex), now: now)
             absoluteResetDates = usage.lanes.compactMap(\.window.resetsAt)
         }

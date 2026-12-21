@@ -36,6 +36,7 @@ struct CodexFocusDetails: View {
         } else if !self.model.supplementalUsageNotes.isEmpty {
             self.notes(self.model.supplementalUsageNotes)
         }
+        // Provider-specific by design: use the Codex cost fallback when Focus has no dashboard.
         let fallback = StatusItemController.costMenuVisibleDetailLines(
             provider: .codex, tokenUsage: self.model.tokenUsage, hasSubmenu: false)
         if !hasDashboard, !fallback.isEmpty {

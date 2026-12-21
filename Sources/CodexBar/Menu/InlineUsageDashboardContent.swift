@@ -314,6 +314,7 @@ extension UsageMenuCardView.Model {
             value: (snapshot.last30DaysTokens.map(UsageFormatter.tokenCountString) ?? "—") + historySuffix,
             emphasis: false)
         var rows: [InlineUsageDashboardModel.CostRow] = []
+        // Provider-specific by design: Codex pairs costs with tokens when request counts are absent.
         if input.provider == .codex, snapshot.last30DaysRequests == nil {
             // Latest daily activity may precede today. Pair costs with tokens from the same period.
             let tokens = usesLatestPrimary ? latest?.totalTokens : snapshot.sessionTokens

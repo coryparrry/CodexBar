@@ -22,6 +22,7 @@ struct PreparedCodexFocus {
 
 extension StatusItemController {
     var usesCodexFocus: Bool {
+        // Provider-specific by design: Focus requires an enabled Codex account source.
         self.settings.codexFocusMenu && self.store.enabledFirstPartyProvidersForDisplay().contains(.codex)
     }
 
@@ -52,6 +53,7 @@ extension StatusItemController {
 
     func populateCodexFocusMenu(_ menu: NSMenu) {
         let now = Date()
+        // Provider-specific by design: the Focus card must share the Codex icon’s local or Fleet source.
         let source = self.menuBarUsageSource(for: .codex)
         let usage = self.codexFocusUsage(source: source, now: now)
         let model = source.isFleet ? nil : self.menuCardModel(for: .codex)
@@ -82,6 +84,7 @@ extension StatusItemController {
             ? OpenAIDashboardDailyBreakdown.removingSkillUsageServices(from: dashboard?.usageBreakdown ?? [])
             : []
         let creditDays = web?.hasCreditsHistory == true ? dashboard?.dailyBreakdown ?? [] : []
+        // Provider-specific by design: only Codex scans can change the Focus card’s cost state.
         let card = CodexFocusCard(
             usage: usage,
             status: status,
@@ -140,6 +143,7 @@ extension StatusItemController {
                 if case .action(_, .about) = $0 { return false }
                 return true
             }
+            // Provider-specific by design: Focus actions and plan history belong to the displayed Codex account.
             self.addActionableSections(
                 [.init(entries: entries)],
                 to: menu,
@@ -171,7 +175,7 @@ extension StatusItemController {
         web: OpenAIWebContext,
         exhausted: Bool)
     {
-        // Keep a single account's summary visible, even when the full menu uses stacked cards.
+        // Provider-specific by design: the account switcher and credit actions target Codex.
         if let display = self.codexAccountMenuDisplay(for: .codex) {
             self.addSwitcher(self.makeCodexAccountSwitcherView(display: display, menu: menu, width: width), to: menu)
         }

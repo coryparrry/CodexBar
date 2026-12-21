@@ -99,6 +99,7 @@ extension StatusItemController {
 
         var provider: UsageProvider?
         if self.usesCodexFocus {
+            // Provider-specific by design: opening Focus must select the account shown in the Codex dial.
             self.lastMenuProvider = .codex
             provider = .codex
         } else if self.shouldMergeIcons {
@@ -940,6 +941,7 @@ extension StatusItemController {
     }
 
     func resolvedMenuProvider(enabledProviders: [UsageProvider]? = nil) -> UsageProvider? {
+        // Provider-specific by design: Focus takes precedence over the saved merged menu selection.
         if self.usesCodexFocus { return .codex }
         let enabled = enabledProviders ?? self.store.enabledFirstPartyProvidersForDisplay()
         if enabled.isEmpty {
@@ -999,6 +1001,7 @@ extension StatusItemController {
             let visibleProviders = self.renderedProviders(for: menu)
             let visibleInstanceIDs = visibleProviders.map(\.instanceID)
             var stale = Set(visibleProviders.filter { self.store.isStale(provider: $0) }.map(\.instanceID))
+            // Provider-specific by design: only local Codex data can trigger a stale Focus refresh.
             if self.usesCodexFocus, !self.menuBarUsageSource(for: .codex).isFleet,
                let interval = self.store.normalRefreshIntervalForHeuristics(),
                let snapshot = self.store.menuBarSnapshot(for: .codex),
@@ -1018,6 +1021,7 @@ extension StatusItemController {
             if plan.refreshCodexDashboard {
                 self.deferOpenAIDashboardRefreshUntilMenuCloses(reason: "refresh all")
             }
+            // Provider-specific by design: Fleet usage cannot authorize a local Codex cost scan.
             if plan.refreshTokenCost {
                 self.store.scheduleForcedTokenRefresh()
             } else if self.usesCodexFocus, !self.menuBarUsageSource(for: .codex).isFleet {
@@ -1078,6 +1082,7 @@ extension StatusItemController {
     }
 
     func renderedProviders(for menu: NSMenu) -> [UsageProvider] {
+        // Provider-specific by design: only the Codex card contributes refresh state in Focus.
         if self.usesCodexFocus { return [.codex] }
         let enabledProviders = self.store.enabledFirstPartyProvidersForDisplay()
         guard !enabledProviders.isEmpty else { return [] }

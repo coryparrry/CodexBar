@@ -17,6 +17,7 @@ struct CodexFocusUsage {
     let title: String
 
     init(snapshot: UsageSnapshot?, now: Date = Date(), monthly: RateWindow? = nil) {
+        // Provider-specific by design: the dial maps Codex session and weekly quotas to separate rings.
         let windows = MenuBarLayoutSemanticWindowResolver.windows(provider: .codex, snapshot: snapshot)
         let primary = snapshot?.primary
         let secondary = snapshot?.secondary
@@ -78,6 +79,7 @@ struct CodexFocusCard: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
+                    // Provider-specific by design: the Focus header identifies Codex even with other recent activity.
                     if let icon = ProviderBrandIcon.image(for: .codex) {
                         Image(nsImage: icon).accessibilityHidden(true)
                     }
@@ -214,6 +216,7 @@ private struct CodexAllowanceDial: View {
                 self.arc(self.usage.lanes[index], single: single)
                     .padding(CGFloat(index) * 11 + 11)
             }
+            // Provider-specific by design: the multi-ring dial uses the Codex mark to avoid favoring one quota.
             if single {
                 VStack(spacing: -1) {
                     Text(self.usage.title).font(.system(size: 22, weight: .bold, design: .rounded))

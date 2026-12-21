@@ -500,6 +500,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, StatusItemControllin
             refreshOpenMenus: refreshOpenMenus,
             deferOpenParentMenuRebuild: true,
             allowStaleContentDuringDataRefresh: true)
+        // Provider-specific by design: rebuild the visible Focus card for the active Codex account.
         if let menu = self.mergedMenu, self.openMenus[ObjectIdentifier(menu)] != nil, self.usesCodexFocus {
             self.scheduleOpenMenuRebuildIfStillVisible(menu, provider: .codex, duringTracking: true)
         }

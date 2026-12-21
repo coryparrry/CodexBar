@@ -4,6 +4,7 @@ import Foundation
 extension UsageStore {
     /// Cost scans are independent of quota freshness. Join existing work and respect normal scan throttling.
     func scheduleMissingCodexCosts() {
+        // Provider-specific by design: Focus can request missing Codex costs before quota refresh is due.
         guard self.settings.isCostUsageEffectivelyEnabled(for: .codex),
               self.isEnabled(.codex),
               self.tokenSnapshot(for: .codex) == nil,

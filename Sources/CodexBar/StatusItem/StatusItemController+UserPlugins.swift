@@ -21,6 +21,7 @@ extension StatusItemController {
     }
 
     func switcherProviderIDs(enabledFirstPartyProviders: [UsageProvider]) -> [ProviderInstanceID] {
+        // Provider-specific by design: Focus limits the switcher to the Codex card.
         if self.usesCodexFocus { return [.codex] }
         let providers = enabledFirstPartyProviders.map(\.instanceID) + self.topLevelUserProviderPlugins()
             .map(\.manifest.id)

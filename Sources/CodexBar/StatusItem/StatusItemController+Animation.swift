@@ -1090,6 +1090,7 @@ extension StatusItemController {
     }
 
     func primaryProviderForUnifiedIcon() -> ProviderInstanceID {
+        // Provider-specific by design: Focus pins the icon to Codex across frontmost app changes.
         if self.usesCodexFocus { return .codex }
         let fallback = self.defaultProviderForUnifiedIcon()
         return UnifiedIconContext(

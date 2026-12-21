@@ -268,6 +268,7 @@ extension StatusItemController {
     private func reusePreparedFocus(_ menu: NSMenu, now: Date) -> Bool {
         let key = ObjectIdentifier(menu)
         let dirty = self.menuNeedsRefresh(menu)
+        // Provider-specific by design: reuse requires the same Codex account, settings and dashboard access.
         guard let prepared = (menu as? StatusItemMenu)?.preparedFocus,
               !dirty || self.menuSession.canPreserveStaleContent(for: key),
               prepared.isCurrent(at: now),

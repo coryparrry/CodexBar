@@ -114,7 +114,7 @@ extension UsageStore {
         let throughputScope: ProviderModelRateLimitScope? = isLive
             ? self.settings.modelRateLimitScope(for: provider)
             : account?.tokenAccountID.map { .tokenAccount($0) }
-        // Focus has no cost submenu. Keep summary-only snapshots readable there too.
+        // Provider-specific by design: Codex Focus has no cost submenu for summary-only snapshots.
         let focusCosts = isLive && !isSettings && provider == .codex && self.settings.codexFocusMenu &&
             self.settings.isCostUsageEffectivelyEnabled(for: provider)
         return UsageMenuCardView.Model.Input(
