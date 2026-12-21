@@ -125,21 +125,27 @@ struct CodexFocusCard: View {
             if !self.recent.isEmpty {
                 Divider()
                 ForEach(self.recent) { item in
-                    HStack {
-                        if let icon = ProviderBrandIcon.image(for: item.id) {
-                            Image(nsImage: icon).accessibilityHidden(true)
-                        }
+                    HStack(spacing: 8) {
+                        MenuQuotaRing(percent: item.window.remainingPercent, tint: .teal)
+                            .frame(width: 28, height: 28)
+                            .overlay {
+                                if let icon = ProviderBrandIcon.image(for: item.id) {
+                                    Image(nsImage: icon).resizable().scaledToFit()
+                                        .frame(width: 15, height: 15).accessibilityHidden(true)
+                                }
+                            }
                         Text(ProviderDescriptorRegistry.descriptor(for: item.id).metadata.displayName)
-                            .lineLimit(1)
+                            .font(.headline).lineLimit(1)
                         Spacer()
                         Text(UsageFormatter.percentText(
                             item.window.remainingPercent, suffix: L("usage_percent_suffix_left")))
-                            .monospacedDigit().foregroundStyle(.secondary)
+                            .font(.menuValue)
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, UsageMenuCardLayout.horizontalPadding)
         .padding(.top, 10)
         .padding(.bottom, 6)
     }

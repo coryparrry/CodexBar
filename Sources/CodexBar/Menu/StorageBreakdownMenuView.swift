@@ -36,8 +36,8 @@ struct StorageBreakdownMenuView: View {
     private static let maxRows = 8
 
     private static let segmentPalette: [Color] = [
-        Color(red: 0.20, green: 0.51, blue: 0.96),
-        Color(red: 0.96, green: 0.55, blue: 0.20),
+        .teal,
+        .indigo,
         Color(red: 0.30, green: 0.78, blue: 0.47),
         Color(red: 0.66, green: 0.42, blue: 0.93),
         Color(red: 0.95, green: 0.74, blue: 0.22),
@@ -122,12 +122,9 @@ struct StorageBreakdownMenuView: View {
         let segments = self.segments
         return VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(L("Storage"))
-                    .font(.body)
-                    .fontWeight(.medium)
+                MenuDetailHeading(title: L("Storage"), symbol: "internaldrive")
                 Text(String(format: L("Total: %@"), UsageFormatter.byteCountStringLong(self.footprint.totalBytes)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.menuValue)
             }
 
             if segments.isEmpty {
@@ -184,7 +181,7 @@ struct StorageBreakdownMenuView: View {
             }
             .clipShape(Capsule())
         }
-        .frame(height: 5)
+        .frame(height: 7)
     }
 
     /// Each segment gets at least `minWidth` so tiny components stay visible, with the remaining width
@@ -199,7 +196,7 @@ struct StorageBreakdownMenuView: View {
 
     private func byteCount(_ bytes: Int64) -> some View {
         Text(UsageFormatter.byteCountString(bytes))
-            .font(.caption)
+            .font(.system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit())
             .foregroundStyle(.secondary)
             .lineLimit(1)
     }
@@ -212,7 +209,7 @@ struct StorageBreakdownMenuView: View {
                     .fill(segment.color)
                     .frame(width: 9, height: 9)
                 Text(segment.name)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)

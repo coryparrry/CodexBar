@@ -100,16 +100,14 @@ struct OverviewSpendSummaryCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
-                Text(L("Usage & Spend"))
-                    .font(.headline.weight(.semibold))
-                Text("·")
-                Text(spendDashboardDayRangeText(self.days))
+                Label(L("Usage & Spend"), systemImage: "chart.xyaxis.line")
+                    .font(.usageHeading)
+                Spacer(minLength: 4)
+                Text(spendDashboardDayRangeText(self.days)).usageBadge()
             }
-            .foregroundStyle(.secondary)
 
             Text(self.summary.primarySpendText)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .monospacedDigit()
+                .font(.usageTotal)
                 .lineLimit(2)
 
             HStack(spacing: 8) {

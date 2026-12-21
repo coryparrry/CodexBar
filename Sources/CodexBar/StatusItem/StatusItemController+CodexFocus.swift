@@ -229,7 +229,7 @@ extension MenuDescriptor.MenuAction {
     }
 }
 
-private struct CodexFocusWebSummary: View {
+struct CodexFocusWebSummary: View {
     let title: String
     let days: [OpenAIDashboardDailyBreakdown]
     let now: Date
@@ -237,14 +237,17 @@ private struct CodexFocusWebSummary: View {
     var body: some View {
         let summary = OpenAIDashboardDailyBreakdown.recentUsageSummary(from: self.days, now: self.now)
         if let total = summary.totalCredits {
-            HStack {
-                Text(self.title).fontWeight(.medium)
-                Spacer()
+            HStack(spacing: 8) {
+                Image(systemName: "chart.bar").frame(width: 17).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Text(self.title).font(.headline)
+                Spacer(minLength: 0)
                 Text(L("Total (30d): %@ credits", UsageFormatter.creditsNumberString(from: total)))
-                    .monospacedDigit().foregroundStyle(.secondary)
+                    .font(.menuValue).multilineTextAlignment(.trailing)
             }
-            .font(.subheadline)
-            .padding(.horizontal, 16)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            .padding(.horizontal, UsageMenuCardLayout.horizontalPadding)
             .padding(.vertical, 4)
         }
     }

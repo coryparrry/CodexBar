@@ -85,11 +85,12 @@ struct CodexFocusDetails: View {
 
     private func activity(_ dashboard: InlineUsageDashboardModel) -> some View {
         VStack(alignment: .leading, spacing: 11) {
+            Divider()
             CodexSpendTrend(dashboard: dashboard, costsSpanAccounts: self.costsSpanAccounts)
             if dashboard.codexCostRows.isEmpty {
                 ForEach(dashboard.kpis.indices, id: \.self) { index in
                     let kpi = dashboard.kpis[index]
-                    LabeledContent(kpi.title, value: kpi.value).monospacedDigit()
+                    LabeledContent(kpi.title) { Text(kpi.value).font(.menuValue) }
                 }
             } else {
                 HStack(alignment: .top, spacing: 8) {
@@ -152,9 +153,9 @@ struct CodexFocusDetails: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 8) {
                 Image(systemName: symbol).frame(width: 17).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(label)
+                Text(label).font(.headline)
                 Spacer(minLength: 0)
-                Text(value).monospacedDigit().fontWeight(.medium).multilineTextAlignment(.trailing)
+                Text(value).font(.menuValue).multilineTextAlignment(.trailing)
             }
             if let note, !note.isEmpty {
                 Text(note).font(.footnote).foregroundStyle(.secondary)

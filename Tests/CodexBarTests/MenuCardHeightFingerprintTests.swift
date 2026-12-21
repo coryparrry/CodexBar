@@ -95,6 +95,16 @@ struct MenuCardHeightFingerprintTests {
         #expect(one.heightFingerprint(section: "card") != two.heightFingerprint(section: "card"))
     }
 
+    @Test
+    func `adding a pace scale requires remeasurement but a measured bar may lose its marker`() {
+        let ring = Self.model(statusText: nil)
+        var scale = ring
+        scale.metrics[0].pacePercent = 50
+        #expect(!ring.hasCompatibleTrackedLayout(with: scale))
+        #expect(scale.hasCompatibleTrackedLayout(with: ring))
+        #expect(ring.heightFingerprint(section: "card") != scale.heightFingerprint(section: "card"))
+    }
+
     private static func model(
         percent: Double = 42,
         percentStyle: UsageMenuCardView.Model.PercentStyle = .left,

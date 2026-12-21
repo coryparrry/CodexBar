@@ -38,6 +38,7 @@ struct StatusComponentsMenuView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            MenuDetailHeading(title: L("Status"), symbol: "waveform.path.ecg")
             ForEach(self.components) { component in
                 if component.isGroup {
                     self.groupRow(component)
@@ -46,7 +47,7 @@ struct StatusComponentsMenuView: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, UsageMenuCardLayout.horizontalPadding)
         .padding(.vertical, 8)
         .frame(width: self.width, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -64,7 +65,7 @@ struct StatusComponentsMenuView: View {
                 .fill(component.indicator.dotColor)
                 .frame(width: 8, height: 8)
             Text(component.name)
-                .font(.system(size: 13))
+                .font(.headline)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
             if let isExpanded {
@@ -76,7 +77,7 @@ struct StatusComponentsMenuView: View {
             }
             Spacer(minLength: 16)
             Text(component.statusLabel)
-                .font(.system(size: 12))
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }

@@ -777,17 +777,16 @@ private struct CreditsBarContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L("Credits"))
-                .font(.body)
-                .fontWeight(.medium)
+            Label(L("Credits"), systemImage: "creditcard")
+                .font(.headline)
             if self.model.creditsShowProgress, let progressPercent = self.model.creditsProgressPercent {
                 UsageProgressBar(
                     percent: min(100, max(0, progressPercent)),
                     tint: self.model.progressColor,
                     accessibilityLabel: L("Credits remaining"))
                 HStack(alignment: .firstTextBaseline) {
-                    Text(self.creditsText).monospacedDigit()
-                        .font(.caption)
+                    Text(self.creditsText)
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit())
                         .lineLimit(1)
                     Spacer()
                     if let scaleText = self.model.creditsScaleText {
@@ -797,8 +796,7 @@ private struct CreditsBarContent: View {
                     }
                 }
             } else {
-                Text(self.creditsText).monospacedDigit()
-                    .font(.caption)
+                Text(self.creditsText).font(.menuValue)
             }
             if let hintText = self.model.creditsHintText, !hintText.isEmpty {
                 Text(hintText)

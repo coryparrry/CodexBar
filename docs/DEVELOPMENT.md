@@ -40,6 +40,15 @@ Run `make test-edit FILES='CodexFocusTests ShareStatsAppearanceTests'` and `make
 With `CODEXBAR_FOCUS_RENDER` set to a file prefix, inspect the narrow and wide Settings samples
 in light and dark for clipped resets and missing rows. Check share output for contrast and size.
 
+For the popup, `Menu/MenuCardMetricRow.swift` chooses the ring or scale. Use the same decision in
+`MenuCardHeightFingerprint.swift` and `MenuCardView+ModelHelpers.swift` so a marker appearing during
+refresh cannot replace a ring in a shorter, already measured row. A scale can lose its marker
+and keep its measured height until the menu reopens. Exercise both directions with
+`MenuCardHeightFingerprintTests`. Check `UsageMenuCardLayoutTests`, `MetricTextUpdateLayoutTests`,
+`CodexFocusTests`, the chart suites, account redaction and storage segment tests. Inspect provider
+cards with `CODEXBAR_MENU_RENDER` and Focus with `CODEXBAR_FOCUS_RENDER`. The credits submenu uses
+an AppKit hover overlay and needs a native hosting view for screenshots.
+
 The Mac app registers Codex focus as its default. With Codex enabled, `StatusItemController+CodexFocus.swift`
 uses one text-only status item. `Menu/CodexFocusUsage.swift` puts a single remaining percentage inside
 a dial, or labels both rings separately when the session and weekly quotas are active.

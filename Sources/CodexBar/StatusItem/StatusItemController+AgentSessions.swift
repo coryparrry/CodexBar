@@ -13,8 +13,7 @@ private struct AgentSessionMenuRowView: View {
             .lineLimit(1)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 20)
-            .padding(.trailing, 12)
+            .padding(.horizontal, UsageMenuCardLayout.horizontalPadding)
             .padding(.vertical, 4)
             .frame(width: self.width, alignment: .leading)
     }

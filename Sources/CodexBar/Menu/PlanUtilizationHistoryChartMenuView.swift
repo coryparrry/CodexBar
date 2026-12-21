@@ -165,8 +165,7 @@ struct PlanUtilizationHistoryChartMenuView: View {
                     }
 
                 Text(Self.detailLine(point: selected ?? model.points.last))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(.caption, design: .rounded, weight: .semibold).monospacedDigit())
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(height: Layout.detailHeight, alignment: .leading)
@@ -657,7 +656,7 @@ struct PlanUtilizationHistoryChartMenuView: View {
                 yStart: .value(L("Utilization Start"), 0),
                 yEnd: .value(L("Utilization End"), point.usedPercent),
                 width: .fixed(Layout.barWidth))
-                .foregroundStyle(model.barColor)
+                .foregroundStyle(model.barColor.gradient)
         }
         if let selected {
             RuleMark(x: self.xValue(for: selected.index))

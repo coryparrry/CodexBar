@@ -281,6 +281,63 @@ struct CodexFocusTests {
         #expect(transparent > samples * 3 / 4)
     }
 
+    @Test
+    func `popup keeps annotated scales and renders recent providers with history`() throws {
+        let metric = self.details(weekly: false).metrics[0]
+        var marked = metric
+        marked.pacePercent = 35
+        func row(_ live: UsageMenuCardView.Model.Metric, layout: UsageMenuCardView.Model.Metric) -> MetricRow {
+            MetricRow(metric: live, layoutMetric: layout, title: live.title, progressColor: .teal)
+        }
+        #expect(row(metric, layout: metric).usesRing)
+        #expect(!row(marked, layout: metric).usesRing)
+        #expect(!row(metric, layout: marked).usesRing)
+        let now = try #require(DailyBarChartDetailLines.dateFromDayKey("2026-12-21"))
+        let days = (1...21).map { day in
+            OpenAIDashboardDailyBreakdown(
+                day: String(format: "2026-12-%02d", day), services: [], totalCreditsUsed: Double(day % 8 + 1))
+        }
+        let card = CodexFocusCard(
+            usage: CodexFocusUsage(snapshot: self.snapshot(self.window(26)), now: self.now),
+            status: "Updated just now",
+            isError: false,
+            recent: [.init(id: .claude, window: self.window(40))],
+            resetStyle: .countdown,
+            now: self.now,
+            details: self.details(weekly: false))
+        for scheme in [ColorScheme.light, .dark] {
+            let content = VStack(alignment: .leading, spacing: 0) {
+                card
+                CodexFocusWebSummary(title: "Credits history", days: days, now: now)
+            }
+            let renderer = ImageRenderer(content: content.frame(width: 336)
+                .background(scheme == .light ? Color(white: 0.96) : Color(white: 0.16))
+                .environment(\.colorScheme, scheme))
+            renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == 672)
+            #expect(image.height > 800)
+            // The chart contains an AppKit hover overlay. Render it with its native host.
+            let host = NSHostingView(rootView: CreditsHistoryChartMenuView(breakdown: days, width: 336)
+                .frame(width: 336)
+                .background(scheme == .light ? Color(white: 0.96) : Color(white: 0.16))
+                .environment(\.colorScheme, scheme))
+            host.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
+            host.frame = CGRect(origin: .zero, size: host.fittingSize)
+            host.layoutSubtreeIfNeeded()
+            #expect(host.bounds.width == 336)
+            #expect(host.bounds.height > 160)
+            if let path = ProcessInfo.processInfo.environment["CODEXBAR_FOCUS_RENDER"] {
+                let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+                try png.write(to: URL(fileURLWithPath: "\(path)-popup-\(scheme).png"))
+                let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let chart = try #require(bitmap.representation(using: .png, properties: [:]))
+                try chart.write(to: URL(fileURLWithPath: "\(path)-history-\(scheme).png"))
+            }
+        }
+    }
+
     @Test(arguments: ["summary", "details", "weekly"])
     func `render the focus card in both appearances`(variant: String) throws {
         let weekly = variant == "weekly"

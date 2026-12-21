@@ -63,7 +63,7 @@ struct MetricRowHeader: View {
     private func horizontalHeader(title: String, percentText: String?, resetText: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
-                .fontWeight(.medium)
+                .fontWeight(.semibold)
                 .fixedSize()
             // The live countdown can outgrow the header AppKit measured. Truncate it before the value.
             self.resetLabel(resetText, lines: 1)
@@ -84,7 +84,7 @@ struct MetricRowHeader: View {
     private func titleLabel(_ title: String, percentText: String?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
-                .fontWeight(.medium)
+                .fontWeight(.semibold)
                 .lineLimit(1)
             Spacer(minLength: 0)
             self.valueLabel(percentText)
@@ -95,8 +95,7 @@ struct MetricRowHeader: View {
     private func valueLabel(_ percentText: String?) -> some View {
         if let percentText {
             Text(percentText)
-                .font(.system(.body, design: .rounded, weight: .semibold))
-                .monospacedDigit()
+                .font(.menuValue)
                 .lineLimit(1)
                 .layoutPriority(1)
         }

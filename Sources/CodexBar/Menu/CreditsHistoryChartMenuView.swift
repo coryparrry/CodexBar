@@ -28,6 +28,7 @@ struct CreditsHistoryChartMenuView: View {
     var body: some View {
         let model = Self.makeModel(from: self.breakdown)
         VStack(alignment: .leading, spacing: 10) {
+            MenuDetailHeading(title: L("Credits history"), symbol: "creditcard")
             if model.points.isEmpty {
                 Text(L("No credits history data."))
                     .font(.footnote)
@@ -89,8 +90,7 @@ struct CreditsHistoryChartMenuView: View {
                     Text(String(
                         format: L("Total (30d): %@ credits"),
                         total.formatted(.number.precision(.fractionLength(0...2)))))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.menuValue)
                 }
             }
         }
@@ -110,7 +110,7 @@ struct CreditsHistoryChartMenuView: View {
         let maxCreditsUsed: Double
     }
 
-    private static let barColor = Color(red: 73 / 255, green: 163 / 255, blue: 176 / 255)
+    private static let barColor = LinearGradient(colors: [.teal, .indigo], startPoint: .top, endPoint: .bottom)
     private static func makeModel(from breakdown: [OpenAIDashboardDailyBreakdown]) -> Model {
         let sorted = breakdown.sorted { lhs, rhs in lhs.day < rhs.day }
 

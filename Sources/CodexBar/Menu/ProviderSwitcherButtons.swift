@@ -1,6 +1,27 @@
 import AppKit
 
 final class PaddedToggleButton: NSButton {
+    private var isAccountButton = false
+
+    func showAccountSelection(_ selected: Bool) {
+        self.isAccountButton = true
+        self.state = selected ? .on : .off
+        self.contentTintColor = selected ? .labelColor : .secondaryLabelColor
+        self.layer?.cornerRadius = 10
+        self.updateAccountBackground()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        if self.isAccountButton { self.updateAccountBackground() }
+    }
+
+    private func updateAccountBackground() {
+        self.effectiveAppearance.performAsCurrentDrawingAppearance {
+            self.layer?.backgroundColor = self.state == .on ? NSColor.labelColor.withAlphaComponent(0.14).cgColor : nil
+        }
+    }
+
     var contentPadding = NSEdgeInsets(top: 4, left: 7, bottom: 4, right: 7) {
         didSet {
             if oldValue.top != self.contentPadding.top ||

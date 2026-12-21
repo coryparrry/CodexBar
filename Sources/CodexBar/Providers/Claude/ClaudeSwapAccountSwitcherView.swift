@@ -48,10 +48,7 @@ final class ClaudeSwapAccountSwitcherView: NSView {
                 button.cell?.lineBreakMode = label.contains("@") ? .byTruncatingMiddle : .byTruncatingTail
                 button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
                 button.wantsLayer = true
-                button.layer?.cornerRadius = 6
-                button.state = account.isActive ? .on : .off
-                button.layer?.backgroundColor = account.isActive ? NSColor.controlAccentColor.cgColor : nil
-                button.contentTintColor = account.isActive ? .white : .secondaryLabelColor
+                button.showAccountSelection(account.isActive)
                 button.isEnabled = !self.selectionPending
                 row.addArrangedSubview(button)
                 self.buttons.append(button)

@@ -52,6 +52,7 @@ struct UsageBreakdownChartMenuView: View {
             hasSummary: !summary.daily.isEmpty,
             hasChartPoints: !model.points.isEmpty)
         VStack(alignment: .leading, spacing: 10) {
+            MenuDetailHeading(title: L("Usage breakdown"), symbol: "chart.bar")
             if presentationState != .empty {
                 HStack(alignment: .firstTextBaseline) {
                     self.summaryMetric(title: L("Today"), credits: summary.todayCredits)
@@ -169,9 +170,7 @@ struct UsageBreakdownChartMenuView: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             Text(Self.creditsString(credits))
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .monospacedDigit()
+                .font(.menuValue)
         }
         .accessibilityElement(children: .combine)
     }

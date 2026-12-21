@@ -679,8 +679,8 @@ struct InlineUsageDashboardContent: View {
 
     private var quotaWindows: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L("Recent windows"))
-                .font(.caption2)
+            Label(L("Recent windows"), systemImage: "clock.arrow.circlepath")
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
             ForEach(self.model.quotaWindows) { window in
                 VStack(alignment: .leading, spacing: 1) {
@@ -733,12 +733,12 @@ struct InlineUsageDashboardContent: View {
         var body: some View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(self.kpi.title)
-                    .font(.caption2)
+                    .font(.subheadline)
                     .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
                     .fixedSize(horizontal: false, vertical: true)
                 Text(self.kpi.value)
-                    .font(self.kpi.emphasis ? .headline : .subheadline)
-                    .fontWeight(.semibold)
+                    .font(.system(self.kpi.emphasis ? .title3 : .body, design: .rounded, weight: .semibold))
+                    .monospacedDigit()
                     .foregroundStyle(MenuHighlightStyle.primary(self.isHighlighted))
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)

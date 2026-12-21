@@ -94,13 +94,12 @@ struct LimitResetCreditsContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(L("Limit Reset Credits"))
-                .font(.body)
-                .fontWeight(.medium)
+            Label(L("Limit Reset Credits"), systemImage: "arrow.counterclockwise.circle")
+                .font(.headline)
                 .lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(self.presentation.text)
-                    .font(.footnote.weight(.semibold))
+                    .font(.system(.footnote, design: .rounded, weight: .semibold).monospacedDigit())
                     .foregroundStyle(MenuHighlightStyle.primary(self.isHighlighted))
                     .lineLimit(1)
                     .layoutPriority(1)

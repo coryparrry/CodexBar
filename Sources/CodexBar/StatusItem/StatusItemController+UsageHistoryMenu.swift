@@ -8,6 +8,7 @@ extension StatusItemController {
         guard let submenu = self.makeUsageHistorySubmenu(provider: provider, width: width) else { return false }
         let item = NSMenuItem(title: L("Plan Usage"), action: nil, keyEquivalent: "")
         item.isEnabled = true
+        item.image = NSImage(systemSymbolName: "chart.xyaxis.line", accessibilityDescription: nil)
         item.representedObject = "usageHistorySubmenu"
         item.submenu = submenu
         menu.addItem(item)

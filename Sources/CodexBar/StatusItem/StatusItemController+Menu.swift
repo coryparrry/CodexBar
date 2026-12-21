@@ -640,6 +640,7 @@ extension StatusItemController {
                 self.addHistoryItem(
                     self.makeUsageBreakdownSubmenu(width: self.renderedMenuWidth(for: menu)),
                     title: L("Usage breakdown"),
+                    symbol: "chart.bar",
                     to: menu)
             }
             if context.hasCreditsHistory {
@@ -1282,9 +1283,10 @@ extension StatusItemController {
         return item
     }
 
-    private func addHistoryItem(_ submenu: NSMenu?, title: String, to menu: NSMenu) {
+    private func addHistoryItem(_ submenu: NSMenu?, title: String, symbol: String, to menu: NSMenu) {
         guard let submenu else { return }
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         item.isEnabled = true
         item.submenu = submenu
         menu.addItem(item)
@@ -1294,6 +1296,7 @@ extension StatusItemController {
         self.addHistoryItem(
             self.makeCreditsHistorySubmenu(width: self.renderedMenuWidth(for: menu)),
             title: L("Credits history"),
+            symbol: "creditcard",
             to: menu)
     }
 
@@ -1305,7 +1308,7 @@ extension StatusItemController {
         case let .rolling(days): String(format: L("Usage history (%d days)"), days)
         case let period: "\(L("cost_history_window_title")) (\(L(period.label)))"
         }
-        self.addHistoryItem(submenu, title: title, to: menu)
+        self.addHistoryItem(submenu, title: title, symbol: "clock.arrow.circlepath", to: menu)
     }
 
     private func makeUsageSubmenu(

@@ -139,7 +139,7 @@ struct CostHistoryChartMenuView: View {
                                 x: .value(L("Day"), point.date, unit: .day),
                                 y: .value(activeMetric.title, point.value),
                                 width: .ratio(ChartBarHoverSelection.barWidthRatio))
-                                .foregroundStyle(model.barColor)
+                                .foregroundStyle(model.barColor.gradient)
                         }
                         if point.incompleteRequestCount > 0 {
                             PointMark(
@@ -236,8 +236,7 @@ struct CostHistoryChartMenuView: View {
                 let detail = self.detailContent(point: selected, barColor: model.barColor)
                 VStack(alignment: .leading, spacing: Self.detailSpacing) {
                     Text(detail.primary)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(.caption, design: .rounded, weight: .semibold).monospacedDigit())
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(height: Self.detailPrimaryLineHeight, alignment: .leading)
@@ -300,8 +299,7 @@ struct CostHistoryChartMenuView: View {
             if self.totalCostUSD != nil || self.incompleteCount > 0 {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(self.totalCostText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(.caption, design: .rounded, weight: .semibold).monospacedDigit())
                         .lineLimit(1)
                         .truncationMode(.head)
                         .frame(height: Self.detailPrimaryLineHeight, alignment: .leading)

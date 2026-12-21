@@ -32,9 +32,8 @@ struct ProviderDetailSectionsContent: View {
         VStack(alignment: .leading, spacing: 6) {
             if let title = section.title {
                 Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
-                    .textCase(.uppercase)
+                    .font(.headline)
+                    .foregroundStyle(MenuHighlightStyle.primary(self.isHighlighted))
                     .lineLimit(1)
             }
             ForEach(Array(section.rows.enumerated()), id: \.offset) { _, row in
@@ -57,7 +56,7 @@ struct ProviderDetailSectionsContent: View {
                                 }
                                 Text(row.value)
                                     .foregroundStyle(MenuHighlightStyle.primary(self.isHighlighted))
-                                    .fontWeight(.medium)
+                                    .fontDesign(.rounded).monospacedDigit().fontWeight(.semibold)
                             }
                             if let secondaryValue = row.secondaryValue {
                                 Text(secondaryValue)

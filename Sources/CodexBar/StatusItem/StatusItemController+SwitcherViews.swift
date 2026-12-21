@@ -910,14 +910,10 @@ extension ProviderSwitcherView {
 final class TokenAccountSwitcherView: NSView {
     private let onSelect: (Int) -> Task<Void, Never>?
     private var selectedIndex: Int
-    private var buttons: [NSButton] = []
+    private var buttons: [PaddedToggleButton] = []
     private let preferredSize: NSSize
     private let rowSpacing: CGFloat = 4
     private let rowHeight: CGFloat = 26
-    private let selectedBackground = NSColor.controlAccentColor.cgColor
-    private let unselectedBackground = NSColor.clear.cgColor
-    private let selectedTextColor = NSColor.white
-    private let unselectedTextColor = NSColor.secondaryLabelColor
 
     init(
         accounts: [ProviderTokenAccount],
@@ -982,7 +978,6 @@ final class TokenAccountSwitcherView: NSView {
                 button.cell?.lineBreakMode = account.displayName.contains("@") ? .byTruncatingMiddle : .byTruncatingTail
                 button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
                 button.wantsLayer = true
-                button.layer?.cornerRadius = 6
                 row.addArrangedSubview(button)
                 self.buttons.append(button)
             }
@@ -1004,9 +999,7 @@ final class TokenAccountSwitcherView: NSView {
     private func updateButtonStyles() {
         for (index, button) in self.buttons.enumerated() {
             let selected = index == self.selectedIndex
-            button.state = selected ? .on : .off
-            button.layer?.backgroundColor = selected ? self.selectedBackground : self.unselectedBackground
-            button.contentTintColor = selected ? self.selectedTextColor : self.unselectedTextColor
+            button.showAccountSelection(selected)
         }
     }
 

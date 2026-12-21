@@ -130,6 +130,7 @@ extension UsageMenuCardView.Model.Metric {
             MenuCardHeightFingerprint.field("dailyTarget", self.dailyTargetText),
             self.pacePercent == nil ? "pace=0" : "pace=1",
             self.paceOnTop ? "paceTop=1" : "paceTop=0",
+            self.usesMenuRing ? "ring=1" : "ring=0",
             self.cardStyle ? "card=1" : "card=0",
             "warningMarkers=\(self.warningMarkerPercents.count)",
             "workdayMarkers=\(self.workdayMarkerPercents.count)",

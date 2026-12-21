@@ -101,6 +101,7 @@ struct QuotaBurndownChartMenuView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else if let selected {
+                MenuDetailHeading(title: L("Plan Usage"), symbol: "chart.xyaxis.line")
                 Chart {
                     ForEach(selected.model.ideal, id: \.date) { point in
                         LineMark(
@@ -116,7 +117,7 @@ struct QuotaBurndownChartMenuView: View {
                             y: .value(L("Usage remaining"), point.remainingPercent),
                             series: .value("Series", "Observed"))
                             .foregroundStyle(self.color)
-                            .lineStyle(StrokeStyle(lineWidth: 2))
+                            .lineStyle(StrokeStyle(lineWidth: 2.3, lineCap: .round))
                     }
                     if let current = selected.model.samples.last {
                         PointMark(
@@ -146,8 +147,7 @@ struct QuotaBurndownChartMenuView: View {
 
                 if let remaining = selected.model.samples.last?.remainingPercent {
                     Text("\(remaining.formatted(.number.precision(.fractionLength(0))))% \(L("Usage remaining"))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.menuValue)
                 }
                 Text(selected.lastKnownUsageMessage)
                     .font(.caption)

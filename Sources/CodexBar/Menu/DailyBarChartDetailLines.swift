@@ -7,8 +7,7 @@ struct DailyBarChartDetailLines: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(self.detail.primary)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit())
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(height: 16, alignment: .leading)

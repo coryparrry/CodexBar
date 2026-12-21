@@ -230,6 +230,19 @@ model-generic token label while the rendered menu-bar prefix and accessibility l
   attributed text rendering. Critter and bar styles keep their existing renderers.
 
 ## Menu card
+
+Compare the [Focus popup](screenshots/codex-focus-details-dark.png),
+[provider card](screenshots/usage-menu-light.png) and credit history in
+[light](screenshots/credits-history-light.png) and [dark](screenshots/credits-history-dark.png) appearances.
+These previews use synthetic data.
+
+- The popup uses a 16-point inset for provider cards, Overview, compact accounts and detail views.
+  Simple quotas have a small ring next to the labeled percentage. The ring follows the configured
+  used or remaining value and provider tint. Pace, warning and workday markers keep their linear
+  scale, as do synthetic credit lanes. Recent providers in Focus show remaining allowance.
+- Account switches use the same subdued selection background as provider tabs. Storage, service status,
+  usage breakdown and credit history use labeled headings on the menu background. Chart hover details
+  and totals use rounded digits. Native menu actions keep their keyboard shortcuts.
 - Cards with a history submenu show the active menu selection; deselecting the card clears it. Credits and other sections are separate menu items, so selecting usage does not highlight them.
 - Two-column statistics headings wrap to keep the full localized label readable, including estimated current-window tokens.
 - Provider-specific rows with resets (countdown by default; optional absolute clock display). Primary, secondary,

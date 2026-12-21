@@ -17,6 +17,7 @@ extension StatusItemController {
             string: "  \(storageText)",
             attributes: [.font: menuFont, .foregroundColor: NSColor.secondaryLabelColor]))
         let item = NSMenuItem(title: L("Storage"), action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "internaldrive", accessibilityDescription: nil)
         item.attributedTitle = title
         item.isEnabled = submenu != nil
         item.representedObject = "menuCardStorage"

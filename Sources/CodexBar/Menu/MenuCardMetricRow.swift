@@ -16,6 +16,10 @@ struct MetricRow: View {
             ? UsageMenuCardView.Model.staleProgressColor : self.progressColor
     }
 
+    var usesRing: Bool {
+        self.metric.usesMenuRing && self.layoutMetric.usesMenuRing
+    }
+
     var body: some View {
         let presentation = self.metric.linePresentation(title: self.title)
         let layoutPresentation = self.layoutMetric.linePresentation(title: self.title)
@@ -29,7 +33,7 @@ struct MetricRow: View {
                     .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
                     .lineLimit(1)
             } else {
-                MetricRowHeader(
+                let header = MetricRowHeader(
                     title: self.title,
                     layoutTitle: self.title,
                     resetText: self.compact ? nil : presentation.resetText,
@@ -37,15 +41,25 @@ struct MetricRow: View {
                     isHighlighted: self.isHighlighted,
                     percentText: self.metric.percentLabel,
                     layoutPercentText: self.layoutMetric.percentLabel)
-                UsageProgressBar(
-                    percent: self.metric.percent,
-                    tint: self.barTint,
-                    accessibilityLabel: self.metric.percentStyle.accessibilityLabel,
-                    pacePercent: self.metric.pacePercent,
-                    paceOnTop: self.metric.paceOnTop,
-                    warningMarkerPercents: self.metric.warningMarkerPercents,
-                    workdayMarkerPercents: self.metric.workdayMarkerPercents,
-                    workdayTickAppearance: self.metric.workdayTickAppearance)
+                if self.usesRing {
+                    HStack(spacing: 8) {
+                        MenuQuotaRing(percent: self.metric.percent, tint: self.barTint)
+                            .frame(width: 22, height: 22)
+                        header
+                    }
+                    .accessibilityElement(children: .combine)
+                } else {
+                    header
+                    UsageProgressBar(
+                        percent: self.metric.percent,
+                        tint: self.barTint,
+                        accessibilityLabel: self.metric.percentStyle.accessibilityLabel,
+                        pacePercent: self.metric.pacePercent,
+                        paceOnTop: self.metric.paceOnTop,
+                        warningMarkerPercents: self.metric.warningMarkerPercents,
+                        workdayMarkerPercents: self.metric.workdayMarkerPercents,
+                        workdayTickAppearance: self.metric.workdayTickAppearance)
+                }
                 if !self.compact, let layoutMetaText = layoutPresentation.metaText {
                     self.layoutPreservingText(
                         presentation.metaText,
@@ -65,9 +79,10 @@ struct MetricRow: View {
         }
         .help(self.metric.helpText ?? "")
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(self.metric.cardStyle ? 10 : 0)
-        .background(self.metric.cardStyle ? Color.secondary.opacity(self.isHighlighted ? 0.2 : 0.08) : Color.clear)
-        .clipShape(RoundedRectangle(cornerRadius: self.metric.cardStyle ? 10 : 0))
+        .padding(.vertical, self.metric.cardStyle ? 6 : 0)
+        .overlay(alignment: .top) {
+            if self.metric.cardStyle { Divider() }
+        }
     }
 
     private func layoutPreservingText(
@@ -94,5 +109,13 @@ struct MetricRow: View {
                 }
             }
             .clipped()
+    }
+}
+
+extension UsageMenuCardView.Model.Metric {
+    /// Keep the linear scale for comparisons and synthetic credit measurements.
+    var usesMenuRing: Bool {
+        self.statusText == nil && !self.isSyntheticCreditLane && self.pacePercent == nil &&
+            self.warningMarkerPercents.isEmpty && self.workdayMarkerPercents.isEmpty
     }
 }
