@@ -157,6 +157,16 @@ class NativeTestRunnerTests(unittest.TestCase):
                 self.assertEqual(environment["CODEXBAR_TEST_SESSION_FILE_ISOLATION"], "1")
                 self.assertIsNone(environment["CODEXBAR_TEST_CODEX_FILE_FIXTURES"])
 
+    def test_git_config_is_scrubbed_as_a_unit_before_running_fixtures(self):
+        self.environment.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="test.sentinel",
+                                GIT_CONFIG_VALUE_0="fixture", GIT_CONFIG_PARAMETERS="'test.other'='fixture'")
+        result = self.run_command(["bash", "-ec", """
+            source Scripts/test_environment.sh
+            [[ -z ${GIT_CONFIG_COUNT+x}${GIT_CONFIG_KEY_0+x}${GIT_CONFIG_VALUE_0+x}${GIT_CONFIG_PARAMETERS+x} ]]
+            git -C "$(dirname "$NATIVE_TEST_CAPTURE")" config --list >/dev/null
+        """])
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_all_test_entry_points_scrub_secret_names(self):
         sensitive_names = [
             "CODEXBAR_TEST_SENTINEL_SECRET", "service_token", "Api_Key", "clientSECRET",

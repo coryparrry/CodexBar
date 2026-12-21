@@ -7,6 +7,12 @@ codexbar_scrub_test_environment() {
     # Explicit non-secret controls and build search paths (_PAT also matches _PATH).
     # Do not allow CODEXBAR_* wholesale; provider credentials use that prefix too.
     case "$name" in
+      # The secret filter removes Git's numbered keys. Drop the entire configuration
+      # together so Git fixtures never inherit orphaned values or a broken count.
+      GIT_CONFIG_COUNT|GIT_CONFIG_KEY_*|GIT_CONFIG_VALUE_*|GIT_CONFIG_PARAMETERS)
+        unset "$name"
+        continue ;;
+
       CODEXBAR_ALLOW_TEST_KEYCHAIN_ACCESS|CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS|\
       CODEXBAR_DISABLE_KEYCHAIN_ACCESS|CODEXBAR_USE_LOCAL_SWEETCOOKIEKIT|\
       LD_LIBRARY_PATH|DYLD_LIBRARY_PATH|DYLD_FRAMEWORK_PATH|LIBRARY_PATH|PKG_CONFIG_PATH) continue ;;
