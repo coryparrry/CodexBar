@@ -20,6 +20,7 @@
 - Add/extend XCTest cases under `Tests/CodexBarTests/*Tests.swift` (`FeatureNameTests` with `test_caseDescription` methods).
 - Swift Testing: prefer backticked sentence names; no camelCase.
 - Model names in tests/code: released models or clearly fictitious names only; never expose unreleased names.
+- For repeated macOS edits use `make test-edit FILES='SuiteTests HelperFile'` with files from `Tests/CodexBarTests`. It rebuilds a focused test module in a separate cache. Use the normal test commands for broader coverage or complex shared fixtures.
 - Iterate with focused runs (`make test-fast FILTER='SuiteName'` or `swift test --filter ...`) covering the touched suites. For a local full run use `make test` (up to eight isolated workers locally on macOS). Use `make test-serial` to diagnose concurrency issues. The full suite is not a handoff gate: run it in the background or leave it to PR CI; never block on it in the foreground.
 - While iterating, format/lint only touched files; run `make check` once before commit/handoff and fix reported issues.
 - Prefer CLI/focused tests over app-bundle live tests when behavior can be verified without relaunching CodexBar.

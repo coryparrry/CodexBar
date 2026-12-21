@@ -316,7 +316,26 @@ ancestor `node_modules/@types` packages do not affect the result. SwiftFormat ta
 make test
 ```
 
-For focused iteration, use native SwiftPM filters with the same file/Keychain isolation and process containment:
+When editing macOS tests repeatedly, build a smaller test module with the files you need.
+
+```bash
+make test-edit FILES='CodexFocusTests OpenAIDashboardCacheMaintenanceTests'
+make test-edit FILES='CodexFocusTests' FILTER='weekly'
+```
+
+Use space-separated filenames under `Tests/CodexBarTests`, with or without `.swift`. Naming a suite
+or one of its `+Extension` files includes the whole file family. `TestBuildProducts` is included.
+List any additional helpers, such as `TestStores`, in `FILES`. A missing dependency can cause
+a compilation failure. Use `make test-fast` for suites with extensive shared fixtures, debugging,
+other test targets or regex selection across the full package. `FILTER` only selects tests within
+the compiled files. Selecting files can omit extensions, test cases and setup from unrelated files.
+
+The edit command rebuilds changed sources and runs SwiftPM with the normal test isolation, a
+dedicated `.build/test-edit` cache, indexing disabled and debug information turned off. The first
+build has a setup cost. The cache is reused when switching files. `make test-skip-build` uses the
+regular products, so keep using `make test-edit` for the focused cache. Use `make test` for full coverage.
+
+For focused execution across the normal SwiftPM package, use native filters:
 
 ```bash
 make test-fast FILTER='AdaptiveRefreshPolicyTests'
@@ -864,6 +883,32 @@ This requires a verified direct runtime. The pool continues after failed groups,
 and deadlines, and exits unsuccessfully if any failure remains. Normal runs still stop scheduling
 new groups after an unrecovered failure. Expensive account refresh, store, menu and dashboard
 suites get individual deadlines to avoid repeating unrelated tests.
+
+#### Incremental compilation benchmark
+
+The main macOS test module contains over 1,700 Swift files. Even one test-body edit caused Swift
+to emit that module again. `Scripts/run_swift_test.py` passes the selected filenames only to the
+edit build. `Package.swift` limits that build to the chosen test sources and keeps the production
+dependencies. `Scripts/test_environment.sh` clears inherited selections for normal runs.
+
+The same three cumulative edits were replayed on a ten-core Mac. Each step used
+`FILTER='CodexFocusTests|OpenAIDashboardCacheMaintenanceTests'` with `make test-fast` and then
+`make test-edit FILES='CodexFocusTests OpenAIDashboardCacheMaintenanceTests'` on separate warm
+builds. Both runs passed the same 17 tests at every step. The edit cache took 194.37 seconds to
+build with dependencies already resolved and used about 2 GB. Timings are single samples under
+varying system load. Wall time includes test execution and up to one polling interval of measurement overhead.
+
+| Edit | Normal build | Edit build | Normal wall time | Edit wall time |
+|---|---:|---:|---:|---:|
+| App only | 37.46 s | 43.85 s | 57.31 s | 54.43 s |
+| Core and test | 186.87 s | 56.31 s | 205.90 s | 68.66 s |
+| Test only | 186.40 s | 22.80 s | 203.95 s | 48.01 s |
+
+The first edit printed a marker in `CodexFocusUsage.init`. The second moved the WebKit daily
+sweep threshold from 86,400 to 86,401 seconds and asserted both boundaries in
+`OpenAIDashboardCacheMaintenanceTests`. The third added an assertion at 86,400.5 seconds.
+Each edit added a distinct output marker. File hashes matched between replays, and restoring the
+sources removed the markers. App-only compilation still emits the app module.
 
 #### Full local benchmark
 

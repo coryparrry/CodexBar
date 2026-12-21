@@ -256,3 +256,30 @@ let package = Package(
 
         return targets
     }())
+
+#if os(macOS)
+// Only the isolated file-edit runner sets this. The normal package retains every test target.
+if let selection = ProcessInfo.processInfo.environment["CODEXBAR_EDIT_TEST_FILES"] {
+    guard let target = package.targets.first(where: { $0.name == "CodexBarTests" }) else {
+        fatalError("Missing CodexBarTests target")
+    }
+    let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("Tests/CodexBarTests")
+    let available = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        .filter { $0.hasSuffix(".swift") && !target.exclude.contains("CodexBarTests/" + $0) }
+    let names = Set(selection.split(separator: " ").map(String.init))
+    let missing = names.subtracting(available.map { String($0.dropLast(6)) })
+    guard !names.isEmpty, missing.isEmpty else {
+        fatalError("Expected CodexBarTests file names. Unknown files: \(missing.sorted())")
+    }
+    // An extension needs its parent and may use helpers declared in sibling extensions.
+    func family(_ stem: String) -> String { String(stem.prefix { $0 != "+" }) }
+    let families = Set(names.map(family))
+    let sources = available.filter {
+        families.contains(family(String($0.dropLast(6)))) || $0 == "TestBuildProducts.swift"
+    }
+    target.sources = sources.sorted().map { "CodexBarTests/" + $0 }
+    target.exclude += Set(available).subtracting(sources).sorted().map { "CodexBarTests/" + $0 }
+    package.targets.removeAll { $0.type == .test && $0.name != target.name }
+}
+#endif

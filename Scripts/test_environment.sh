@@ -27,7 +27,7 @@ unset -f codexbar_scrub_test_environment
 
 # Inherited by test runners and their CLI children.
 export CODEXBAR_TEST_CODEX_FILE_ISOLATION=1
-unset CODEXBAR_TEST_CODEX_FILE_FIXTURES
+unset CODEXBAR_TEST_CODEX_FILE_FIXTURES CODEXBAR_EDIT_TEST_FILES
 export CODEXBAR_TEST_SESSION_FILE_ISOLATION=1
 
 if [[ "${CODEXBAR_ALLOW_TEST_KEYCHAIN_ACCESS:-}" != "1" ]]; then
