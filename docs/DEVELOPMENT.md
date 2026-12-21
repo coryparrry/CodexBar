@@ -748,6 +748,12 @@ explicitly pass `MallocLargeCache=0` when reproducing the packaged allocator pol
 # Creates: CodexBar.app with ad-hoc signing by default
 ```
 
+Local packaging uses `.build/package-swiftpm` for SwiftPM checkouts, artifacts and products.
+The first package build pays for a separate cache. This keeps the SDK and architecture flags used by
+`Scripts/package_app.sh` and the KeyboardShortcuts patch out of the normal test build. CI
+continues to use `.build`. Plain `swift build -c release` still shares the default
+scratch directory with tests.
+
 For an identity-signed package, set `CODEXBAR_SIGNING=identity` and `APP_IDENTITY` to an installed Developer ID Application signing
 identity's full name, unique name substring, or SHA-1 certificate hash. Packaging resolves it through
 `security find-identity -p codesigning -v`, derives the Team ID from the selected identity, and signs with that
@@ -845,6 +851,41 @@ On a ten-core Mac, the first eight groups (96 selections) passed without retries
 with `./Scripts/test.sh --limit-groups 8` and 31.0 seconds with
 `./Scripts/test.sh --local-workers --limit-groups 8`. Both runs used a warm build. The initial
 build and discovery alone took 514 seconds. These timings cover a sample and vary with system load.
+
+For recompilation, keep packaging in a separate SwiftPM directory so alternating SDK and architecture
+settings cannot invalidate the default test build. The test environment drops Git's numbered
+configuration keys, values and count together so Git fixtures can start with valid configuration.
+Check a one-file edit, then run a packaging build followed by `make test`. Verify the packaging
+product path with `Scripts/test_package_product_paths.sh`, check that unchanged debug objects
+retain their timestamps and record discovery and execution separately for the complete suite.
+
+To benchmark every group on a local Mac, run `./Scripts/test.sh --local-workers --benchmark`.
+This requires a verified direct runtime. The pool continues after failed groups, retains retries
+and deadlines, and exits unsuccessfully if any failure remains. Normal runs still stop scheduling
+new groups after an unrecovered failure. Expensive account refresh, store, menu and dashboard
+suites get individual deadlines to avoid repeating unrelated tests.
+
+#### Full local benchmark
+
+On a ten-core Mac with eight workers, both runs verified 15,993 methods and selected all 1,877
+suites and standalone tests. Each followed a release build of the CQuickJS target with the package
+SDK, architecture and scratch directory. The debug C object and test executable retained their
+inodes and modification times. Timing includes discovery, runtime verification, execution and retries.
+
+| Grouping | Build and discovery | Execution | Wall time | Retries |
+|---|---:|---:|---:|---:|
+| 173 groups | 9.2 s | 791.0 s | 806.76 s | 24 selections after two timeouts |
+| 179 groups | 8.9 s | 474.7 s | 489.73 s | None |
+
+All 179 groups passed on the first attempt. The frameworks reported 21 XCTest and nine Swift
+Testing skips under normal local settings. The second run separated the Claude compact menu,
+Codex switcher, Codex catch-up publication and local ledger publication suites. Other jobs on the
+Mac varied between runs. These are warm measurements. A one-line app edit took 31.25 seconds
+to build and a later core and test edit took 217.76 seconds. A clean checkout still needs to compile.
+
+The cold WebKit smoke test launches two consecutive children with separate homes. They sweep temporary
+WebKit stores without consulting or updating the app’s daily sweep timestamp. A temporary home
+alone does not guarantee isolation from the preferences domain. Normal maintenance stays daily.
 
 ### macOS direct test groups
 

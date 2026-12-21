@@ -8,6 +8,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/version.env"
 source "$ROOT/Scripts/release_artifacts.sh"
 source "$ROOT/Scripts/package_product_paths.sh"
+PACKAGE_SWIFTPM_SCRATCH=$(codexbar_package_scratch_path "$ROOT")
 source "$ROOT/Scripts/release_dsym_paths.sh"
 
 verify_distribution_policy() {

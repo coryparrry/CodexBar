@@ -356,13 +356,14 @@ class DirectSwiftTestGroupsTests(unittest.TestCase):
                         self.assertEqual(prepare.call_args.args[1], serial_groups)
                         serial.assert_not_called()
 
-    def run_mock_pool(self, codes, group_size=1, retry=True, group_count=1, output=b""):
+    def run_mock_pool(self, codes, group_size=1, retry=True, group_count=1, output=b"", benchmark=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             manifest = root / "manifest.json"
             manifest.write_text(json.dumps({"groups": [[{"name": str(index)} for index in range(group_size)]
                                                       for _ in range(group_count)],
-                "timeout": 180, "workers": 1, "retry_non_timeout_failures": retry, "runtime": {"products": [{}]}}))
+                "timeout": 180, "workers": 1, "retry_non_timeout_failures": retry,
+                "benchmark": benchmark, "runtime": {"products": [{}]}}))
             codes = iter(codes)
             def run(command, **kwargs):
                 kwargs["stdout"].buffer.write(output)
@@ -383,6 +384,12 @@ class DirectSwiftTestGroupsTests(unittest.TestCase):
                 self.assertEqual(result, 42)
                 self.assertEqual(calls, attempts)
                 self.assertEqual(len(records), 1)
+
+    def test_benchmark_runs_all_groups_and_preserves_failure(self):
+        result, records, calls = self.run_mock_pool([42, 0, 124], group_count=3, benchmark=True)
+        self.assertEqual(calls, 3)
+        self.assertNotEqual(result, 0)
+        self.assertCountEqual([record["code"] for record in records], [42, 0, 124])
 
     def test_pool_preserves_singleton_timeout_and_arbitrary_failure_codes(self):
         for code in [124, 42]:

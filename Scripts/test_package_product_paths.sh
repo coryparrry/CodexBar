@@ -7,6 +7,53 @@ source "$ROOT/Scripts/package_product_paths.sh"
 TEMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/codexbar-package-paths.XXXXXX")
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
+# A local package build must not change the test build database or dependency sources.
+(
+  unset CI GITHUB_ACTIONS
+  root="$TEMP_DIR/project with spaces"
+  PACKAGE_SWIFTPM_SCRATCH=$(codexbar_package_scratch_path "$root")
+  [[ "$PACKAGE_SWIFTPM_SCRATCH" == "$root/.build/package-swiftpm" ]]
+  [[ "$(CI=true codexbar_package_scratch_path "$root")" == "$root/.build" ]]
+  [[ "$(GITHUB_ACTIONS=true codexbar_package_scratch_path "$root")" == "$root/.build" ]]
+  CODEXBAR_MACOS_SDK_PATH="$root/SDK"
+  swift() {
+    printf '%s\n' "$@" > "$TEMP_DIR/bin-query"
+    printf '%s\n' "$PACKAGE_SWIFTPM_SCRATCH/out/Products/Release"
+  }
+  reported=$(codexbar_swiftpm_bin_path release arm64)
+  [[ "$reported" == "$PACKAGE_SWIFTPM_SCRATCH/out/Products/Release" ]]
+  printf '%s\n' build --show-bin-path -c release --scratch-path "$PACKAGE_SWIFTPM_SCRATCH" \
+    --sdk "$CODEXBAR_MACOS_SDK_PATH" --arch arm64 | diff - "$TEMP_DIR/bin-query"
+)
+
+# Exercise the package setup against a fake checkout without invoking the compiler or signing.
+(
+  unset CI GITHUB_ACTIONS
+  sed -n '/^PACKAGE_SWIFTPM_SCRATCH=/,/^patch_keyboard_shortcuts$/p' \
+    "$ROOT/Scripts/package_app.sh" > "$TEMP_DIR/setup.sh"
+  ROOT="$TEMP_DIR/package fixture"
+  expected="$ROOT/.build/package-swiftpm"
+  util=checkouts/KeyboardShortcuts/Sources/KeyboardShortcuts/Utilities.swift
+  mkdir -p "$expected" "$ROOT/.build/$(dirname "$util")"
+  echo original > "$ROOT/.build/$util"
+  CODEXBAR_FORCE_CLEAN=1
+  CODEXBAR_MACOS_SDK_PATH="$ROOT/SDK"
+  SDK_VERSION=27.2
+  ARCHES=arm64
+  trash() { [[ "$1" == "$expected" ]] && mv "$1" "$TEMP_DIR/old-package"; }
+  swift() {
+    [[ "$1" == package && "$2" == --scratch-path && "$3" == "$expected" ]] || return 1
+    if [[ "$4" == resolve ]]; then
+      mkdir -p "$expected/$(dirname "$util")"
+      printf '}\n\n\nextension Data {\n' > "$expected/$util"
+    fi
+  }
+  source "$TEMP_DIR/setup.sh"
+  [[ -d "$TEMP_DIR/old-package" && "${BUILD_ARGS[0]}" == --scratch-path && "${BUILD_ARGS[1]}" == "$expected" ]]
+  grep -q keyboardShortcutsSafeBundle "$expected/$util"
+  grep -qx original "$ROOT/.build/$util"
+)
+
 NATIVE_DIR="$TEMP_DIR/.build/arm64-apple-macosx/release"
 SWIFTBUILD_DIR="$TEMP_DIR/.build/out/Products/Release"
 STAGE_ROOT="$TEMP_DIR/.build/package-products/release"
