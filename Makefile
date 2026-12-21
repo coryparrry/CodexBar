@@ -4,7 +4,7 @@ SHELL := /bin/bash
 unexport FILTER
 test_filter_arg = $(if $(value FILTER),--filter '$(subst ','"'"',$(value FILTER))')
 
-.PHONY: build check docs-list format lint release restart start start-debug start-release stop test test-fast test-skip-build test-tty
+.PHONY: build check docs-list format lint release restart start start-debug start-release stop test test-serial test-fast test-skip-build test-tty
 
 start:
 	./Scripts/compile_and_run.sh
@@ -35,6 +35,9 @@ build:
 	swift build
 
 test:
+	./Scripts/test.sh --local-workers
+
+test-serial:
 	./Scripts/test.sh
 
 test-fast:

@@ -89,7 +89,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--direct-workers", type=int, help="opt-in macOS direct test groups (1-8 workers; required on CI when requested)")
     parser.add_argument("--swift-command", default="swift")
     parser.add_argument("--swift-command-arg", action="append", default=[])
-    return parser.parse_args()
+    parser.add_argument("--local-workers", action="store_true",
+                        help="use up to eight workers on local Macs unless explicitly overridden")
+    args = parser.parse_args()
+    if (args.local_workers and args.direct_workers is None and sys.platform == "darwin"
+            and not os.environ.get("CI") and not os.environ.get("GITHUB_ACTIONS")
+            and os.environ.get("CODEXBAR_ALLOW_TEST_KEYCHAIN_ACCESS") != "1"):
+        args.direct_workers = min(8, os.cpu_count() or 1)
+    return args
 
 
 @dataclass(frozen=True)
@@ -492,7 +499,14 @@ def run_command(command: list[str], timeout: int | None = None, environment: dic
                 print(f"Swift test command pid={process.pid} elapsed={now - started:.1f}s owned={sorted(owned)}", flush=True)
                 next_diagnostic = now + 30
             wait = 0.5 if timeout is None else min(0.5, max(0, timeout - (now - started)))
-            time.sleep(wait)
+            # Observe short commands promptly without enumerating every process more often.
+            # WNOWAIT keeps the session leader pinned until the final ownership scan.
+            next_scan = now + wait
+            while (remaining := next_scan - time.monotonic()) > 0:
+                time.sleep(min(0.025, remaining))
+                result = unreaped_exit_code(process)
+                if result is not None:
+                    return result
     finally:
         # SwiftPM children can create their own groups; killing only the root group leaks them.
         propagating_error = sys.exc_info()[0] is not None

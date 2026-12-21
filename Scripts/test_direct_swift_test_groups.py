@@ -16,6 +16,28 @@ import ci_swift_test_by_suite as runner
 from direct_swift_test_groups import InventoryMismatch, checked, pool_timeout, prepare_runtime, run_pool, run_worker, runtime_environment, selected_tests, xctest_inventory
 
 
+class LocalWorkerTests(unittest.TestCase):
+    def workers(self, *arguments, platform="darwin", cpus=10, **environment):
+        with patch.object(runner.sys, "argv", ["test.sh", *arguments]), \
+                patch.object(runner.sys, "platform", platform), \
+                patch.object(runner.os, "cpu_count", return_value=cpus), \
+                patch.dict(os.environ, environment, clear=True):
+            return runner.parse_args().direct_workers
+
+    def test_local_workers_respect_capacity_and_explicit_choices(self):
+        self.assertEqual(self.workers("--local-workers"), 8)
+        self.assertEqual(self.workers("--local-workers", cpus=4), 4)
+        self.assertEqual(self.workers("--local-workers", "--direct-workers", "2"), 2)
+        self.assertIsNone(self.workers())
+
+    def test_automatic_parallelism_is_local_to_prompt_free_macs(self):
+        for options in [{"CI": "true"}, {"GITHUB_ACTIONS": "true"}, {"platform": "linux"},
+                        {"CODEXBAR_ALLOW_TEST_KEYCHAIN_ACCESS": "1"}]:
+            with self.subTest(options=options):
+                self.assertIsNone(self.workers("--local-workers", **options))
+        self.assertEqual(self.workers("--local-workers", "--direct-workers", "2", CI="true"), 2)
+
+
 class DiscoveryHomeCleanupTests(unittest.TestCase):
     def test_discovery_unmounts_toolchain_before_removing_home(self):
         home = None

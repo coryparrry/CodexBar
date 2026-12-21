@@ -831,10 +831,27 @@ defaults delete com.steipete.codexbar debugMainThreadHangWatchdog
 - First failure can be suppressed when prior data exists
 - WidgetKit snapshot for macOS widgets
 
+### Local test performance plan
+
+Keep native filters for edits and use the verified direct runner for full local runs. In
+`Scripts/ci_swift_test_by_suite.py`, check the child's exit every 25 ms while retaining the
+half-second process tree scans. Keep the child unreaped through cleanup. This trades extra
+wait calls for shorter delays between commands without multiplying system-wide process scans.
+Concurrent groups share CPU and memory, so compare serial and parallel execution with the same
+group limit on a warm build. Check discovery time separately from group execution.
+Run `make check` to cover worker selection, inventory, retries, timeouts and descendant cleanup.
+
+On a ten-core Mac, the first eight groups (96 selections) passed without retries in 62.7 seconds
+with `./Scripts/test.sh --limit-groups 8` and 31.0 seconds with
+`./Scripts/test.sh --local-workers --limit-groups 8`. Both runs used a warm build. The initial
+build and discovery alone took 514 seconds. These timings cover a sample and vary with system load.
+
 ### macOS direct test groups
 
-`make test` remains serial by default. Invoke
-`./Scripts/test.sh --direct-workers 4` to request up to eight isolated group workers locally.
+On a local Mac, `make test` and `./Scripts/compile_and_run.sh --test` use one worker per logical CPU,
+capped at eight. Use `./Scripts/test.sh --direct-workers 4` to leave more resources for other work.
+Use `make test-serial` or plain `./Scripts/test.sh` for serial SwiftPM. Automatic parallelism stays off
+on CI, on Linux and when tests explicitly request Keychain access.
 SwiftPM still builds and discovers the complete inventory. Before launch, the adapter enumerates
 both XCTest and Swift Testing using the selected Xcode toolchain helpers and requires an exact
 inventory match, including duplicate detection. An inventory mismatch fails the run before any
@@ -892,7 +909,7 @@ Detached SIGTERM-ignoring fixtures use `KiroProcessTestSupport` to watch the tes
 `NOTE_EXIT`, with a 120-second backstop. Watch the test process rather than a short-lived fixture parent;
 heartbeat loops also retain an absolute deadline so they cannot wait forever while the owner remains alive.
 Test output is buffered per group. A direct runtime failure after execution begins fails the run;
-it does not silently rerun the suite through a different runtime. This opt-in adapter depends on
+it does not silently rerun the suite through a different runtime. This adapter depends on
 SwiftPM's toolchain helper contract and needs compatibility validation when updating Xcode.
 
 `--swift-command /path/to/swift-wrapper` works when the wrapper forwards `-print-target-info`

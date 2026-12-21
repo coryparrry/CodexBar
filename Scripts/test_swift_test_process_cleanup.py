@@ -998,7 +998,7 @@ class ReviewRegressionTests(unittest.TestCase):
 
 
 class ExitTransitionTests(unittest.TestCase):
-    def exercise_transition(self, initial, result):
+    def exercise_transition(self, initial, result, exit_at=1):
         process = Mock(pid=10, returncode=None)
         root = runner.TestProcess(10, 1, 10, (100, 0))
         clock = [0.0]
@@ -1007,7 +1007,7 @@ class ExitTransitionTests(unittest.TestCase):
             sleeps.append(seconds)
             clock[0] += seconds
         def wait(timeout):
-            self.assertGreaterEqual(clock[0], 1, "root was reaped before its exit was waitable")
+            self.assertGreaterEqual(clock[0], exit_at, "root was reaped before its exit was waitable")
             process.returncode = result
             return result
         process.wait.side_effect = wait
@@ -1015,7 +1015,7 @@ class ExitTransitionTests(unittest.TestCase):
         def metadata(_pid):
             return lookup.pop() if lookup else None
         def waitid(*_args):
-            return None if clock[0] < 1 else Mock(si_code=os.CLD_EXITED, si_status=result)
+            return None if clock[0] < exit_at else Mock(si_code=os.CLD_EXITED, si_status=result)
         with patch.object(runner.subprocess, "Popen", return_value=process), \
                 patch.object(runner, "test_process", side_effect=metadata), \
                 patch.object(runner, "test_process_snapshot", return_value={}), \
@@ -1024,10 +1024,13 @@ class ExitTransitionTests(unittest.TestCase):
                 patch.object(runner.time, "monotonic", side_effect=lambda: clock[0]), \
                 patch.object(runner.time, "sleep", side_effect=sleep):
             self.assertEqual(runner.run_command(["synthetic-exit-transition"], timeout=2), result)
-        self.assertEqual(sleeps, [0.5, 0.5], "transition must use ordinary polling, without extra grace")
+        self.assertLessEqual(sum(sleeps), exit_at + 0.026, "exit must not wait for the next process scan")
         kill.assert_not_called()
         process.wait.assert_called_once_with(timeout=1)
         self.assertEqual(process.returncode, result)
+
+    def test_short_failure_returns_before_next_process_scan(self):
+        self.exercise_transition(False, 23, exit_at=0.035)
 
     def test_initial_missing_metadata_then_pending_wait_then_success(self):
         self.exercise_transition(True, 0)
