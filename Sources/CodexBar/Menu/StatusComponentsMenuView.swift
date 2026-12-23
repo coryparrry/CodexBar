@@ -38,7 +38,25 @@ struct StatusComponentsMenuView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(self.components) { component in
+            MenuDetailHeading(title: L("Status"), symbol: "waveform.path.ecg")
+            let healthy = self.components.filter { $0.indicator == .none }
+            let affected = self.components.filter { $0.indicator != .none }
+            HStack(spacing: 16) {
+                MenuDistributionDial(slices: (affected + healthy).map {
+                    .init(value: 1, color: $0.indicator.dotColor)
+                }, diameter: 78) {
+                    Image(systemName: affected.isEmpty ? "checkmark" : "waveform.path.ecg")
+                        .font(.title2.bold())
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(healthy.count) / \(self.components.count)")
+                        .font(.system(size: 25, weight: .bold, design: .rounded)).monospacedDigit()
+                    Text(L("status_operational")).font(.headline).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Divider().padding(.vertical, 4)
+            ForEach(affected + healthy) { component in
                 if component.isGroup {
                     self.groupRow(component)
                 } else {
@@ -46,7 +64,7 @@ struct StatusComponentsMenuView: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, UsageMenuCardLayout.horizontalPadding)
         .padding(.vertical, 8)
         .frame(width: self.width, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -64,7 +82,7 @@ struct StatusComponentsMenuView: View {
                 .fill(component.indicator.dotColor)
                 .frame(width: 8, height: 8)
             Text(component.name)
-                .font(.system(size: 13))
+                .font(.headline)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
             if let isExpanded {
@@ -76,10 +94,11 @@ struct StatusComponentsMenuView: View {
             }
             Spacer(minLength: 16)
             Text(component.statusLabel)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(component.indicator == .none ? Color.secondary : Color.primary)
                 .lineLimit(1)
         }
+        .padding(.vertical, 3)
         .padding(.leading, indented ? 17 : 0)
     }
 

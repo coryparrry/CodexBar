@@ -3,6 +3,7 @@ import CodexBarCore
 
 extension StatusItemController {
     func cycleProviderFromShortcut() {
+        guard !self.usesCodexFocus else { return }
         let context = UnifiedIconContext(
             source: self.settings.unifiedIconSource,
             focusedProvider: nil,

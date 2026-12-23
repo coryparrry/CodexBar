@@ -142,6 +142,7 @@ public struct CostUsageFetcher: Sendable {
             codexHomePath: codexHomePath,
             historyDays: historyDays,
             allowScopedCodexHome: requireCompleteHistory,
+            forStartup: !requireCompleteHistory,
             includePiSessions: includePiSessions,
             requireCompleteHistory: requireCompleteHistory,
             scannerOptions: self.scannerOptions(
@@ -626,6 +627,18 @@ public struct CostUsageFetcher: Sendable {
                 historyDays: clampedHistoryDays,
                 calendar: fallbackCalendar))
         }
+        // Provider-specific by design: Grok CLI records inclusive token counts per turn.
+        if provider == .grok {
+            let summary = try await GrokLocalSessionScanner.summarizeOffMainThread(
+                env: environment,
+                lookbackDays: clampedHistoryDays,
+                now: now,
+                calendar: fallbackCalendar,
+                forceRefresh: forceRefresh)
+            let snapshot = summary.toCostUsageTokenSnapshot(historyDays: clampedHistoryDays)
+            return CostUsageTokenResult(snapshot: snapshot ?? Self.unavailableLocalSnapshot(
+                now: now, historyDays: clampedHistoryDays, calendar: fallbackCalendar))
+        }
         // OpenCode Go shares the app's device-local reader and recorded-cost projection.
         if provider == .opencodego {
             let home = environment["HOME"].map { URL(fileURLWithPath: $0, isDirectory: true) }
@@ -896,6 +909,14 @@ public struct CostUsageFetcher: Sendable {
                 daily = claude.daily
                 projects = claude.projects
                 sessions = claude.sessions
+            } else if provider == .codex {
+                // The committed view below supplies all three projections from one consistent ledger.
+                daily = try CostUsageScanner.loadCodexDaily(
+                    range: range,
+                    buildDailyReport: false,
+                    now: now,
+                    options: options.scanOptions,
+                    checkCancellation: checkCancellation)
             } else {
                 daily = try CostUsageScanner.loadDailyReportCancellable(
                     provider: provider,
@@ -1406,6 +1427,7 @@ public struct CostUsageFetcher: Sendable {
         codexHomePath: String? = nil,
         historyDays: Int = 30,
         allowScopedCodexHome: Bool = false,
+        forStartup: Bool = false,
         includePiSessions: Bool = true,
         includeProjectAndSessionBreakdowns: Bool = true,
         requireCompleteHistory: Bool = false,
@@ -1422,7 +1444,8 @@ public struct CostUsageFetcher: Sendable {
 
         // Snapshot assembly can touch many SQLite rows; keep it off the cooperative pool
         // alongside the scans themselves.
-        return try? await CostUsageScanExecutor.run { check -> CachedCodexTokenSnapshotResult? in
+        typealias CachedResult = CachedCodexTokenSnapshotResult
+        return try? await CostUsageScanExecutor.runCacheRead(forStartup: forStartup) { check -> CachedResult? in
             try check()
             let clampedHistoryDays = max(1, historyDays)
             // Provider-specific by design: cached Codex token publication uses the Codex scanner and its roots.

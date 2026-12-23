@@ -2,25 +2,15 @@ import AppKit
 import KeyboardShortcuts
 import SwiftUI
 
-/// Colored rounded-square symbol used for app panes in the settings sidebar,
-/// mirroring the System Settings sidebar style.
-struct SettingsIconChip: View {
+struct SettingsPaneIcon: View {
     static let side: CGFloat = 20
-
     let systemImage: String
-    let color: Color
 
     var body: some View {
         Image(systemName: self.systemImage)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.white)
+            .font(.system(size: 14, weight: .medium))
+            .symbolRenderingMode(.hierarchical)
             .frame(width: Self.side, height: Self.side)
-            .background(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(LinearGradient(
-                        colors: [self.color.opacity(0.85), self.color],
-                        startPoint: .top,
-                        endPoint: .bottom)))
             .accessibilityHidden(true)
     }
 }
@@ -47,10 +37,11 @@ struct SettingsRowLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(self.title)
+                .fontWeight(.medium)
                 .foregroundStyle(self.isEnabled ? .primary : .secondary)
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -92,11 +92,7 @@ struct SpendDashboardSummary: View {
                     .accessibilityIdentifier("spend-dashboard-clear-selected-day")
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(.quaternary.opacity(0.5), in: Capsule())
+            .usageBadge()
         }
     }
 }
@@ -111,8 +107,7 @@ private struct SpendSummaryValue: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(self.value)
-                .font(.system(.title2, design: .rounded, weight: .semibold))
-                .monospacedDigit()
+                .font(.usageTotal)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -130,7 +125,7 @@ private struct SpendTokenMixValue: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             Text(self.value.map(UsageFormatter.tokenCountString) ?? "—")
-                .font(.subheadline.weight(.medium))
+                .font(.system(.subheadline, design: .rounded, weight: .semibold))
                 .monospacedDigit()
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -1,7 +1,7 @@
 import CodexBarCore
 import SwiftUI
 
-/// Compact menu row for an inactive account: identity and a mini headroom bar,
+/// Compact menu row for an inactive account: identity and a headroom ring,
 /// followed by quota details with their provider-reported reset times.
 /// Clicking the row expands it into the full usage card.
 struct MenuCardCompactAccountRowView: View {
@@ -79,9 +79,6 @@ struct MenuCardCompactAccountRowView: View {
         }
     }
 
-    static let miniBarWidth: CGFloat = 56
-    static let miniBarHeight: CGFloat = 4
-
     let model: Model
     let progressColor: Color
     let width: CGFloat
@@ -91,7 +88,7 @@ struct MenuCardCompactAccountRowView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(self.model.label)
-                    .font(.subheadline)
+                    .font(.headline)
                     .foregroundStyle(MenuHighlightStyle.primary(self.isHighlighted))
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -110,17 +107,10 @@ struct MenuCardCompactAccountRowView: View {
                         .foregroundStyle(MenuHighlightStyle.error(self.isHighlighted))
                         .accessibilityLabel(L("Account unavailable"))
                 } else if let headroom = self.model.headroomPercent, let label = self.model.headroomLabel {
-                    Capsule()
-                        .fill(MenuHighlightStyle.progressTrack(self.isHighlighted))
-                        .frame(width: Self.miniBarWidth, height: Self.miniBarHeight)
-                        .overlay(alignment: .leading) {
-                            Capsule()
-                                .fill(self.severityColor)
-                                .frame(width: Self.miniBarWidth * min(100, max(0, headroom)) / 100)
-                        }
-                        .accessibilityHidden(true)
+                    MenuQuotaRing(percent: headroom, tint: self.severityColor)
+                        .frame(width: 16, height: 16)
                     Text(label)
-                        .font(.footnote.monospacedDigit())
+                        .font(.menuValue)
                         .foregroundStyle(self.percentColor)
                         .lineLimit(1)
                         .frame(minWidth: 34, alignment: .trailing)

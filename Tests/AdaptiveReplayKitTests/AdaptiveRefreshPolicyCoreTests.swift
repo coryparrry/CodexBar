@@ -68,27 +68,14 @@ struct AdaptiveRefreshPolicyCoreTests {
         #expect(decision.delay == .seconds(30 * 60))
     }
 
-    @Test(arguments: [TimeInterval(3601), 14400, 100_000])
-    func `recent coding activity caps slower menu decisions at five minutes`(ageSeconds: TimeInterval) {
-        let decision = AdaptiveRefreshPolicyCore().nextDelay(for: self.input(
-            ageSeconds: ageSeconds,
-            codingActivityAgeSeconds: 0))
-        #expect(decision.reason == .codingActivity)
-        #expect(decision.delay == .seconds(5 * 60))
-    }
-
-    @Test
-    func `coding activity does not lengthen recent or warm decisions`() {
-        let recent = AdaptiveRefreshPolicyCore().nextDelay(for: self.input(
-            ageSeconds: 0,
-            codingActivityAgeSeconds: 0))
-        let warm = AdaptiveRefreshPolicyCore().nextDelay(for: self.input(
-            ageSeconds: 301,
-            codingActivityAgeSeconds: 0))
-        #expect(recent.reason == .recentInteraction)
-        #expect(recent.delay == .seconds(2 * 60))
-        #expect(warm.reason == .warm)
-        #expect(warm.delay == .seconds(5 * 60))
+    @Test(arguments: [TimeInterval(0), 301, 3601, 14400, 100_000])
+    func `coding refreshes every minute then returns to the menu schedule`(ageSeconds: TimeInterval) {
+        let policy = AdaptiveRefreshPolicyCore()
+        let active = policy.nextDelay(for: self.input(ageSeconds: ageSeconds, codingActivityAgeSeconds: 0))
+        #expect(active.reason == .codingActivity)
+        #expect(active.delay == .seconds(60))
+        let idle = policy.nextDelay(for: self.input(ageSeconds: ageSeconds, codingActivityAgeSeconds: 300))
+        #expect(idle == policy.nextDelay(for: self.input(ageSeconds: ageSeconds)))
     }
 
     @Test
@@ -106,7 +93,7 @@ struct AdaptiveRefreshPolicyCoreTests {
         #expect(constrained.reason == .constrained)
         #expect(constrained.delay == .seconds(30 * 60))
         #expect(insideBoundary.reason == .codingActivity)
-        #expect(insideBoundary.delay == .seconds(5 * 60))
+        #expect(insideBoundary.delay == .seconds(60))
         #expect(atBoundary.reason == .longIdle)
         #expect(atBoundary.delay == .seconds(30 * 60))
     }
@@ -119,7 +106,7 @@ struct AdaptiveRefreshPolicyCoreTests {
     }
 
     @Test
-    func `every decision stays within the two to thirty minute bounds`() {
+    func `every menu-only decision stays within the two to thirty minute bounds`() {
         let ages: [TimeInterval?] = [nil, -1_000_000, 0, 300, 301, 3600, 3601, 14399, 14400, 1_000_000]
         for age in ages {
             for lowPowerModeEnabled in [false, true] {

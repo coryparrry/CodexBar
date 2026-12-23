@@ -103,6 +103,7 @@ struct CodexBarApp: App {
         }
 
         let preferencesSelection = PreferencesSelection()
+        UserDefaults.standard.register(defaults: ["codexFocusMenu": true])
         let settings = SettingsStore()
         ProviderNetworkProxy.configureApp(proxy: settings.networkProxy)
         Self.applyLanguagePreference(from: settings)

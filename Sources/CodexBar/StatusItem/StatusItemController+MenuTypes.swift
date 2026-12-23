@@ -58,14 +58,14 @@ struct OverviewMenuCardRowView: View {
             }
             if let storageText {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("\(L("Storage")):")
-                        .font(.footnote)
+                    Label(L("Storage"), systemImage: "internaldrive")
+                        .font(.subheadline)
                         .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
+                    Spacer()
                     Text(storageText)
-                        .font(.footnote)
+                        .font(.menuValue)
                         .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
                         .lineLimit(1)
-                    Spacer()
                 }
                 .padding(.horizontal, UsageMenuCardLayout.horizontalPadding)
                 .padding(.top, self.model.hasUsageContent ? 0 : 8)

@@ -12,6 +12,15 @@ struct CostUsageScanExecutorTests {
         #expect(label == queue.label)
     }
 
+    @Test(arguments: [false, true])
+    func `startup and background reads stay on the serial scan queue`(startup: Bool) async throws {
+        let label = try await CostUsageScanExecutor.runCacheRead(forStartup: startup) { check in
+            try check()
+            return String(cString: __dispatch_queue_get_label(nil))
+        }
+        #expect(label == CostUsageScanExecutor.queueLabel)
+    }
+
     @Test
     func `timed scans exclude queue waiting but include their own work`() async throws {
         let queue = self.makeQueue()

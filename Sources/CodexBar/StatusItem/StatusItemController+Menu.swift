@@ -46,7 +46,7 @@ extension StatusItemController {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        guard self.shouldMergeIcons, menu === self.mergedMenu else { return }
+        guard self.shouldMergeIcons, menu === self.mergedMenu, !self.usesCodexFocus else { return }
         self.refreshMenuForOpenIfNeeded(menu, provider: self.resolvedMenuProvider())
     }
 
@@ -98,7 +98,11 @@ extension StatusItemController {
         }
 
         var provider: UsageProvider?
-        if self.shouldMergeIcons {
+        if self.usesCodexFocus {
+            // Provider-specific by design: opening Focus must select the account shown in the Codex dial.
+            self.lastMenuProvider = .codex
+            provider = .codex
+        } else if self.shouldMergeIcons {
             let enabledProviders = self.store.enabledFirstPartyProvidersForDisplay()
             let selection = self.resolvedMergedMenuSelection(enabledProviders: enabledProviders)
             if Self.isUserPluginSelection(selection), let pluginID = selection?.instanceID {
@@ -140,7 +144,11 @@ extension StatusItemController {
             // Only re-anchor when the opened menu actually shows current data. During an in-flight provider
             // refresh `refreshMenuForOpenIfNeeded` can preserve stale content; resyncing the baseline to
             // live store data in that case would mask the refresh-completion update (#1351).
-            if menuTrackingWasIdle, !self.menuNeedsRefresh(menu) {
+            if menuTrackingWasIdle, self.usesCodexFocus {
+                // Focus observes every store publication while open. Reuse the rendered baseline
+                // instead of serializing the full spending history again on the click path.
+                self.lastMenuAdjunctReadinessSignature = self.menuReadinessSignatures[ObjectIdentifier(menu)] ?? ""
+            } else if menuTrackingWasIdle, !self.menuNeedsRefresh(menu) {
                 self.resyncMenuAdjunctReadinessBaselineForRootOpen(
                     menu,
                     provider: provider,
@@ -208,6 +216,10 @@ extension StatusItemController {
             breadcrumb: "populateMenu:\(provider?.rawValue ?? "merged")")
         defer { self.endMenuOperationTrace(trace, menu: menu, provider: provider) }
         defer { self.refreshMenuCardHeights(in: menu) }
+        if self.usesCodexFocus {
+            self.populateCodexFocusMenu(menu)
+            return
+        }
         // Re-warm sibling tab caches after every populate of the open merged menu so a
         // tab switch attaches pre-rendered rows; no-ops for closed or non-merged menus.
         defer { self.scheduleMergedSwitcherSiblingWarmup(for: menu) }
@@ -628,6 +640,7 @@ extension StatusItemController {
                 self.addHistoryItem(
                     self.makeUsageBreakdownSubmenu(width: self.renderedMenuWidth(for: menu)),
                     title: L("Usage breakdown"),
+                    symbol: "chart.bar",
                     to: menu)
             }
             if context.hasCreditsHistory {
@@ -682,7 +695,8 @@ extension StatusItemController {
         to menu: NSMenu,
         width: CGFloat,
         provider: UsageProvider?,
-        captureMenu: NSMenu? = nil)
+        captureMenu: NSMenu? = nil,
+        focusSymbols: Bool = false)
     {
         let actionableSections = sections.filter { section in section.entries.contains(where: \ .isActionable) }
         for (index, section) in actionableSections.enumerated() {
@@ -727,7 +741,7 @@ extension StatusItemController {
                         item.keyEquivalent = key
                         item.keyEquivalentModifierMask = [.command]
                     }
-                    if let iconName = action.systemImageName,
+                    if let iconName = (focusSymbols ? action.codexFocusSymbol : nil) ?? action.systemImageName,
                        let image = NSImage(systemSymbolName: iconName, accessibilityDescription: nil)
                     {
                         image.isTemplate = true
@@ -767,8 +781,12 @@ extension StatusItemController {
                     }
                     let submenu = NSMenu(title: title)
                     submenu.autoenablesItems = false
+                    submenu.addItem(.sectionHeader(title: title))
                     for submenuItem in submenuItems {
                         let child = NSMenuItem(title: submenuItem.title, action: nil, keyEquivalent: "")
+                        child.image = NSImage(
+                            systemSymbolName: submenuItem.isChecked ? "person.crop.circle.fill" : "person.crop.circle",
+                            accessibilityDescription: nil)
                         child.state = submenuItem.isChecked ? .on : .off
                         child.isEnabled = submenuItem.isEnabled
                         if let action = submenuItem.action {
@@ -928,6 +946,8 @@ extension StatusItemController {
     }
 
     func resolvedMenuProvider(enabledProviders: [UsageProvider]? = nil) -> UsageProvider? {
+        // Provider-specific by design: Focus takes precedence over the saved merged menu selection.
+        if self.usesCodexFocus { return .codex }
         let enabled = enabledProviders ?? self.store.enabledFirstPartyProvidersForDisplay()
         if enabled.isEmpty {
             return .codex // Provider-specific by design: an empty first-party menu preserves the Codex default.
@@ -954,8 +974,8 @@ extension StatusItemController {
     }
 
     private func scheduleOpenMenuRefresh(for menu: NSMenu) {
-        // Queue refresh work only when visible menu data is missing or stale. Here "stale" means the last
-        // provider fetch failed and needs a retry; periodic freshness is handled by the refresh timer.
+        // Queue refresh work only when visible menu data is missing or stale. Focus also refreshes
+        // a saved snapshot once due under the current fixed, adaptive or low-power cadence.
         // AppKit menu tracking is modal, so starting provider refreshes while it is active can make the menu
         // feel frozen and can block keyboard focus from returning.
         // Exception: when `refreshAllProvidersOnMenuOpen` is enabled, every enabled provider is refreshed on
@@ -973,7 +993,9 @@ extension StatusItemController {
         self.menuRefreshTasks[key]?.cancel()
         self.menuRefreshTasks[key] = Task { @MainActor [weak self, weak menu] in
             guard let self, let menu else { return }
-            try? await Task.sleep(for: Self.menuOpenRefreshDelay)
+            let normalDelay = Self.menuOpenRefreshDelay
+            let delay = self.usesCodexFocus ? min(normalDelay, .milliseconds(150)) : normalDelay
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled, self.isMenuRefreshEnabled else { return }
             #if DEBUG
             self.onDelayedMenuRefreshAttemptForTesting?()
@@ -983,20 +1005,32 @@ extension StatusItemController {
             let enabledProviders = self.store.enabledProvidersForBackgroundWork()
             let visibleProviders = self.renderedProviders(for: menu)
             let visibleInstanceIDs = visibleProviders.map(\.instanceID)
+            var stale = Set(visibleProviders.filter { self.store.isStale(provider: $0) }.map(\.instanceID))
+            // Provider-specific by design: only local Codex data can trigger a stale Focus refresh.
+            if self.usesCodexFocus, !self.menuBarUsageSource(for: .codex).isFleet,
+               let interval = self.store.normalRefreshIntervalForHeuristics(),
+               let snapshot = self.store.menuBarSnapshot(for: .codex),
+               Date().timeIntervalSince(snapshot.updatedAt) >= interval
+            {
+                stale.insert(.codex)
+            }
             let plan = MenuOpenRefreshPlan.resolve(.init(
                 refreshAllOnOpen: refreshAllOnOpen,
                 enabledProviders: enabledProviders,
                 visibleProviders: visibleInstanceIDs,
                 refreshingProviders: self.store.refreshingProviders,
-                staleProviders: Set(visibleProviders.filter { self.store.isStale(provider: $0) }.map(\.instanceID)),
+                staleProviders: stale,
                 missingProviders: Set(visibleProviders
                     .filter { !self.store.hasSatisfiedUsageFetch(for: $0) }
                     .map(\.instanceID))))
             if plan.refreshCodexDashboard {
                 self.deferOpenAIDashboardRefreshUntilMenuCloses(reason: "refresh all")
             }
+            // Provider-specific by design: Fleet usage cannot authorize a local Codex cost scan.
             if plan.refreshTokenCost {
                 self.store.scheduleForcedTokenRefresh()
+            } else if self.usesCodexFocus, !self.menuBarUsageSource(for: .codex).isFleet {
+                self.store.scheduleMissingCodexCosts()
             }
             let retryInstanceIDs = plan.providers
             let retryProviders = retryInstanceIDs.compactMap(\.firstPartyProvider)
@@ -1053,6 +1087,8 @@ extension StatusItemController {
     }
 
     func renderedProviders(for menu: NSMenu) -> [UsageProvider] {
+        // Provider-specific by design: only the Codex card contributes refresh state in Focus.
+        if self.usesCodexFocus { return [.codex] }
         let enabledProviders = self.store.enabledFirstPartyProvidersForDisplay()
         guard !enabledProviders.isEmpty else { return [] }
         let includesOverview = self.includesOverviewTab(enabledProviders: enabledProviders)
@@ -1237,7 +1273,7 @@ extension StatusItemController {
         return image
     }
 
-    private func makeBuyCreditsItem() -> NSMenuItem {
+    func makeBuyCreditsItem() -> NSMenuItem {
         let item = NSMenuItem(
             title: L("Buy Credits..."),
             action: #selector(self.openCreditsPurchase),
@@ -1251,9 +1287,10 @@ extension StatusItemController {
         return item
     }
 
-    private func addHistoryItem(_ submenu: NSMenu?, title: String, to menu: NSMenu) {
+    private func addHistoryItem(_ submenu: NSMenu?, title: String, symbol: String, to menu: NSMenu) {
         guard let submenu else { return }
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         item.isEnabled = true
         item.submenu = submenu
         menu.addItem(item)
@@ -1263,6 +1300,7 @@ extension StatusItemController {
         self.addHistoryItem(
             self.makeCreditsHistorySubmenu(width: self.renderedMenuWidth(for: menu)),
             title: L("Credits history"),
+            symbol: "creditcard",
             to: menu)
     }
 
@@ -1274,7 +1312,7 @@ extension StatusItemController {
         case let .rolling(days): String(format: L("Usage history (%d days)"), days)
         case let period: "\(L("cost_history_window_title")) (\(L(period.label)))"
         }
-        self.addHistoryItem(submenu, title: title, to: menu)
+        self.addHistoryItem(submenu, title: title, symbol: "clock.arrow.circlepath", to: menu)
     }
 
     private func makeUsageSubmenu(

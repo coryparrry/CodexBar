@@ -26,6 +26,122 @@ read_when:
 ./Scripts/launch.sh
 ```
 
+### Usage menu design and verification plan
+
+Keep the Mac interface consistent with the Focus menu. `Sources/CodexBar/UsageDial.swift` shares the
+ring drawing, heading, rounded totals and badge styling across the menu and settings. In
+`Settings/PreferencesProviderDetailView.swift`, use the visible metrics for that account, including
+their used or remaining convention. Avoid a second snapshot lookup. A dial must never hide a warning,
+workday or pace marker, custom accent, status or additional metric. Keep the bar layout in those cases
+and when space is limited. Keep native forms and sidebar selection. Use dividers over the window
+background for Usage & Spend and a solid canvas for the standalone share image.
+
+Run `make test-edit FILES='CodexFocusTests ShareStatsAppearanceTests'` and `make check`.
+With `CODEXBAR_FOCUS_RENDER` set to a file prefix, inspect the narrow and wide Settings samples
+in light and dark for clipped resets and missing rows. Check share output for contrast and size.
+
+For the popup, `Menu/MenuCardMetricRow.swift` chooses the ring or scale. Use the same decision in
+`MenuCardHeightFingerprint.swift` and `MenuCardView+ModelHelpers.swift` so a marker appearing during
+refresh cannot replace a ring in a shorter, already measured row. A scale can lose its marker
+and keep its measured height until the menu reopens. Exercise both directions with
+`MenuCardHeightFingerprintTests`. Check `UsageMenuCardLayoutTests`, `MetricTextUpdateLayoutTests`,
+`CodexFocusTests`, the chart suites, account redaction and storage segment tests. Inspect provider
+cards with `CODEXBAR_MENU_RENDER` and Focus with `CODEXBAR_FOCUS_RENDER`. The credits submenu uses
+an AppKit hover overlay and needs a native hosting view for screenshots.
+
+The popup uses two kinds of dials. Independent quotas share concentric rings. Parts of one total
+use `Menu/MenuDistributionDial.swift` for storage bytes, service credits, component status and
+subscription coverage. In `StatusItemController+StorageMenuCard.swift`, use the same slices as
+`Menu/StorageBreakdownMenuView.swift`. Measure the contents again after either disclosure changes
+and cap the viewport at the available menu height. Check tiny slices, overflow paths, long names
+and copy controls. Leave storage scanning and deletion policy unchanged.
+
+Verify the hosted views with `make test-edit FILES='PopupDesignTests CursorOverviewProofFixture StorageBreakdownSegmentTests'`.
+Set `CODEXBAR_POPUP_PROOF` to an existing directory to save light and dark AppKit renders.
+Check mixed totals-only days, chart date labels and changing selections. Check Overview coverage
+with `OverviewSpendSummaryTests` and preserve unavailable pricing and partial estimates.
+Run `make check` and rebuild using `Scripts/compile_and_run.sh`. Verify the running executable
+and the bundle's CodexGitCommit because an older installed copy can have the same bundle identifier.
+
+The Mac app registers Codex focus as its default. With Codex enabled, `StatusItemController+CodexFocus.swift`
+uses one text-only status item. `Menu/CodexFocusUsage.swift` puts a single remaining percentage inside
+a dial, or labels both rings separately when the session and weekly quotas are active.
+The header, allowance, plan chart and cost summary share 16-point side insets. Draw them directly
+on the native menu background, including when only the plan chart is available. Keep the blue
+accents on the dial and plotted data. A separate fill or border makes the allowance look detached.
+Let macOS control native action icons. The custom Refresh row uses the same plain text inset as Settings and Quit.
+The session takes priority unless weekly usage blocks it. Weekly and then local monthly quotas
+can supply a missing session. An em dash means there is no current value.
+For a local Codex account, the header and pace labels reuse the redacted menu model.
+`Menu/CodexFocusDetails.swift` reads the same inline dashboard as the full card, including its
+currency, history period and coverage notes. Totals shared across accounts carry the **This Mac** label.
+The Codex rows in `Menu/InlineUsageDashboardContent.swift` pair cost and token totals by period.
+`Menu/CodexSpendTrend.swift` plots the last seven days when any of them have spending, otherwise
+it keeps the full period. Fit the graph to the recorded interval, trimming only unknown leading days.
+Keep the Daily spend plot full width with its peak label. In `Menu/CodexFocusDetails.swift`,
+align Today, Est. Window and Last 30 days beneath it. Check both appearances with
+`CodexFocusTests` for clipped amounts and missing token counts, including when the plot is absent.
+Keep measured zeros, recent gaps and the original period labels. Show a lone reading as a point.
+Check sparse history for gaps, hover values and a readable scale in both appearances.
+Use today’s session tokens even when the latest active day was earlier. Keep lower bounds visible
+and preserve the full history notes on hover. Hide zero balances unless they carry a warning or reset detail.
+Show Buy Credits only for eligible accounts with a balance or an exhausted allowance. The main card
+includes pacing, quota notes and the previous active window when available. When daily history
+is missing, keep available cost totals readable inline. The focus controller places the account
+switcher, dashboard and eligible credit purchases directly on the
+main menu. It shows one account at a time, even with stacked cards selected in the full layout.
+Fleet-only snapshots must never inherit this Mac’s account or spending data.
+
+Codex focus shows the current plan curve once, between the dial and spending graph.
+`Menu/QuotaBurndownChartMenuView.swift` draws remaining allowance
+and a dashed pace line even while spending is loading. The saved pace selector stays inline.
+The full menu retains the separate reset history in `Menu/PlanUtilizationHistoryChartMenuView.swift`.
+Keep that history out of the focus card so older weeks never add height.
+
+With cost tracking enabled, Focus shows the local account's cost summary inline regardless of the
+full menu's submenu preference. Click the spending heading to switch between recent days and the
+configured reporting period. When there is no cost snapshot, the delayed menu-open work asks
+`UsageStore+TokenRefreshSequence.swift` for a non-forced Codex scan. Keep this independent of quota
+freshness. Respect disabled tracking, Fleet isolation, in-flight scans and existing refresh throttles.
+Never substitute cost data from a different account or invent prices for missing days.
+
+The render tests below check transparency and cover light and dark appearances with one, four and fifteen windows.
+Check the dial ticks, pace line and chart labels against both backgrounds in `docs/screenshots/codex-focus-*.png`.
+Check weekly-only height, long window titles, previous-window labels, cost fallback, incident actions
+and account setup. Verify range selection, chart hover and account switching separately in a running app.
+
+Turn off **Settings → Menu Bar → Codex focus** to restore the saved full layout and provider controls.
+
+Only positive measured quotas with a known duration of at most seven days qualify other providers
+for the summary. A snapshot must be younger than its quota duration and the reset must still be ahead
+when known. This estimates activity from allowance consumption. It cannot determine the exact last request.
+Hiding a provider leaves its background refresh and credentials alone. Check zero, expired, missing,
+weekly-only and monthly-only values with synthetic fixtures.
+
+```bash
+source Scripts/test_environment.sh
+CODEXBAR_FOCUS_RENDER=/tmp/focus swift test --filter CodexFocusTests
+```
+
+For the full layout, keep the native NSMenu responsible for the menu surface, keyboard shortcuts and selection.
+The SwiftUI views in `Sources/CodexBar/Menu` pair the provider mark with its name and align quota values
+along the trailing edge. The shared `UsageProgressBar` also appears in Settings.
+The provider switcher in `StatusItem/StatusItemController+SwitcherViews.swift` keeps its existing
+hit targets and quota indicators.
+
+Check both appearances and narrow widths. Long localized reset times can move to a second line
+when the menu opens. During refresh the hosted row must keep its measured height and preserve
+the percentage even when the countdown expands. Use synthetic data to check these cases locally.
+
+```bash
+source Scripts/test_environment.sh
+CODEXBAR_MENU_RENDER=/tmp/usage swift test --filter 'UsageMenuCardLayoutTests|MenuCardNumericTypographyTests|MenuCardQuotaWarningMarkerTests|ProviderSwitcherButtonTests|SwitcherExhaustedQuotaTests'
+make check
+```
+
+The optional render path writes light and dark provider cards on solid backgrounds.
+Check system material, pointer tracking and keyboard navigation separately in a running app.
+
 ### Development Workflow
 
 1. **Make code changes** in `Sources/CodexBar/`
@@ -238,7 +354,26 @@ ancestor `node_modules/@types` packages do not affect the result. SwiftFormat ta
 make test
 ```
 
-For focused iteration, use native SwiftPM filters with the same file/Keychain isolation and process containment:
+When editing macOS tests repeatedly, build a smaller test module with the files you need.
+
+```bash
+make test-edit FILES='CodexFocusTests OpenAIDashboardCacheMaintenanceTests'
+make test-edit FILES='CodexFocusTests' FILTER='weekly'
+```
+
+Use space-separated filenames under `Tests/CodexBarTests`, with or without `.swift`. Naming a suite
+or one of its `+Extension` files includes the whole file family. `TestBuildProducts` is included.
+List any additional helpers, such as `TestStores`, in `FILES`. A missing dependency can cause
+a compilation failure. Use `make test-fast` for suites with extensive shared fixtures, debugging,
+other test targets or regex selection across the full package. `FILTER` only selects tests within
+the compiled files. Selecting files can omit extensions, test cases and setup from unrelated files.
+
+The edit command rebuilds changed sources and runs SwiftPM with the normal test isolation, a
+dedicated `.build/test-edit` cache, indexing disabled and debug information turned off. The first
+build has a setup cost. The cache is reused when switching files. `make test-skip-build` uses the
+regular products, so keep using `make test-edit` for the focused cache. Use `make test` for full coverage.
+
+For focused execution across the normal SwiftPM package, use native filters:
 
 ```bash
 make test-fast FILTER='AdaptiveRefreshPolicyTests'
@@ -670,6 +805,12 @@ explicitly pass `MallocLargeCache=0` when reproducing the packaged allocator pol
 # Creates: CodexBar.app with ad-hoc signing by default
 ```
 
+Local packaging uses `.build/package-swiftpm` for SwiftPM checkouts, artifacts and products.
+The first package build pays for a separate cache. This keeps the SDK and architecture flags used by
+`Scripts/package_app.sh` and the KeyboardShortcuts patch out of the normal test build. CI
+continues to use `.build`. Plain `swift build -c release` still shares the default
+scratch directory with tests.
+
 For an identity-signed package, set `CODEXBAR_SIGNING=identity` and `APP_IDENTITY` to an installed Developer ID Application signing
 identity's full name, unique name substring, or SHA-1 certificate hash. Packaging resolves it through
 `security find-identity -p codesigning -v`, derives the Team ID from the selected identity, and signs with that
@@ -753,10 +894,88 @@ defaults delete com.steipete.codexbar debugMainThreadHangWatchdog
 - First failure can be suppressed when prior data exists
 - WidgetKit snapshot for macOS widgets
 
+### Local test performance plan
+
+Keep native filters for edits and use the verified direct runner for full local runs. In
+`Scripts/ci_swift_test_by_suite.py`, check the child's exit every 25 ms while retaining the
+half-second process tree scans. Keep the child unreaped through cleanup. This trades extra
+wait calls for shorter delays between commands without multiplying system-wide process scans.
+Concurrent groups share CPU and memory, so compare serial and parallel execution with the same
+group limit on a warm build. Check discovery time separately from group execution.
+Run `make check` to cover worker selection, inventory, retries, timeouts and descendant cleanup.
+
+On a ten-core Mac, the first eight groups (96 selections) passed without retries in 62.7 seconds
+with `./Scripts/test.sh --limit-groups 8` and 31.0 seconds with
+`./Scripts/test.sh --local-workers --limit-groups 8`. Both runs used a warm build. The initial
+build and discovery alone took 514 seconds. These timings cover a sample and vary with system load.
+
+For recompilation, keep packaging in a separate SwiftPM directory so alternating SDK and architecture
+settings cannot invalidate the default test build. The test environment drops Git's numbered
+configuration keys, values and count together so Git fixtures can start with valid configuration.
+Check a one-file edit, then run a packaging build followed by `make test`. Verify the packaging
+product path with `Scripts/test_package_product_paths.sh`, check that unchanged debug objects
+retain their timestamps and record discovery and execution separately for the complete suite.
+
+To benchmark every group on a local Mac, run `./Scripts/test.sh --local-workers --benchmark`.
+This requires a verified direct runtime. The pool continues after failed groups, retains retries
+and deadlines, and exits unsuccessfully if any failure remains. Normal runs still stop scheduling
+new groups after an unrecovered failure. Expensive account refresh, store, menu and dashboard
+suites get individual deadlines to avoid repeating unrelated tests.
+
+#### Incremental compilation benchmark
+
+The main macOS test module contains over 1,700 Swift files. Even one test-body edit caused Swift
+to emit that module again. `Scripts/run_swift_test.py` passes the selected filenames only to the
+edit build. `Package.swift` limits that build to the chosen test sources and keeps the production
+dependencies. `Scripts/test_environment.sh` clears inherited selections for normal runs.
+
+The same three cumulative edits were replayed on a ten-core Mac. Each step used
+`FILTER='CodexFocusTests|OpenAIDashboardCacheMaintenanceTests'` with `make test-fast` and then
+`make test-edit FILES='CodexFocusTests OpenAIDashboardCacheMaintenanceTests'` on separate warm
+builds. Both runs passed the same 17 tests at every step. The edit cache took 194.37 seconds to
+build with dependencies already resolved and used about 2 GB. Timings are single samples under
+varying system load. Wall time includes test execution and up to one polling interval of measurement overhead.
+
+| Edit | Normal build | Edit build | Normal wall time | Edit wall time |
+|---|---:|---:|---:|---:|
+| App only | 37.46 s | 43.85 s | 57.31 s | 54.43 s |
+| Core and test | 186.87 s | 56.31 s | 205.90 s | 68.66 s |
+| Test only | 186.40 s | 22.80 s | 203.95 s | 48.01 s |
+
+The first edit printed a marker in `CodexFocusUsage.init`. The second moved the WebKit daily
+sweep threshold from 86,400 to 86,401 seconds and asserted both boundaries in
+`OpenAIDashboardCacheMaintenanceTests`. The third added an assertion at 86,400.5 seconds.
+Each edit added a distinct output marker. File hashes matched between replays, and restoring the
+sources removed the markers. App-only compilation still emits the app module.
+
+#### Full local benchmark
+
+On a ten-core Mac with eight workers, both runs verified 15,993 methods and selected all 1,877
+suites and standalone tests. Each followed a release build of the CQuickJS target with the package
+SDK, architecture and scratch directory. The debug C object and test executable retained their
+inodes and modification times. Timing includes discovery, runtime verification, execution and retries.
+
+| Grouping | Build and discovery | Execution | Wall time | Retries |
+|---|---:|---:|---:|---:|
+| 173 groups | 9.2 s | 791.0 s | 806.76 s | 24 selections after two timeouts |
+| 179 groups | 8.9 s | 474.7 s | 489.73 s | None |
+
+All 179 groups passed on the first attempt. The frameworks reported 21 XCTest and nine Swift
+Testing skips under normal local settings. The second run separated the Claude compact menu,
+Codex switcher, Codex catch-up publication and local ledger publication suites. Other jobs on the
+Mac varied between runs. These are warm measurements. A one-line app edit took 31.25 seconds
+to build and a later core and test edit took 217.76 seconds. A clean checkout still needs to compile.
+
+The cold WebKit smoke test launches two consecutive children with separate homes. They sweep temporary
+WebKit stores without consulting or updating the app’s daily sweep timestamp. A temporary home
+alone does not guarantee isolation from the preferences domain. Normal maintenance stays daily.
+
 ### macOS direct test groups
 
-`make test` remains serial by default. Invoke
-`./Scripts/test.sh --direct-workers 4` to request up to eight isolated group workers locally.
+On a local Mac, `make test` and `./Scripts/compile_and_run.sh --test` use one worker per logical CPU,
+capped at eight. Use `./Scripts/test.sh --direct-workers 4` to leave more resources for other work.
+Use `make test-serial` or plain `./Scripts/test.sh` for serial SwiftPM. Automatic parallelism stays off
+on CI, on Linux and when tests explicitly request Keychain access.
 SwiftPM still builds and discovers the complete inventory. Before launch, the adapter enumerates
 both XCTest and Swift Testing using the selected Xcode toolchain helpers and requires an exact
 inventory match, including duplicate detection. An inventory mismatch fails the run before any
@@ -814,7 +1033,7 @@ Detached SIGTERM-ignoring fixtures use `KiroProcessTestSupport` to watch the tes
 `NOTE_EXIT`, with a 120-second backstop. Watch the test process rather than a short-lived fixture parent;
 heartbeat loops also retain an absolute deadline so they cannot wait forever while the owner remains alive.
 Test output is buffered per group. A direct runtime failure after execution begins fails the run;
-it does not silently rerun the suite through a different runtime. This opt-in adapter depends on
+it does not silently rerun the suite through a different runtime. This adapter depends on
 SwiftPM's toolchain helper contract and needs compatibility validation when updating Xcode.
 
 `--swift-command /path/to/swift-wrapper` works when the wrapper forwards `-print-target-info`

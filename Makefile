@@ -1,10 +1,10 @@
 SHELL := /bin/bash
 
 # Keep FILTER literal, including Make expressions, shell syntax, and apostrophes.
-unexport FILTER
+unexport FILTER FILES
 test_filter_arg = $(if $(value FILTER),--filter '$(subst ','"'"',$(value FILTER))')
 
-.PHONY: build check docs-list format lint release restart start start-debug start-release stop test test-fast test-skip-build test-tty
+.PHONY: build check docs-list format lint release restart start start-debug start-release stop test test-serial test-edit test-fast test-skip-build test-tty
 
 start:
 	./Scripts/compile_and_run.sh
@@ -35,7 +35,13 @@ build:
 	swift build
 
 test:
+	./Scripts/test.sh --local-workers
+
+test-serial:
 	./Scripts/test.sh
+
+test-edit:
+	./Scripts/test_fast.sh --edit-files '$(subst ','"'"',$(value FILES))' $(test_filter_arg)
 
 test-fast:
 	./Scripts/test_fast.sh $(test_filter_arg)

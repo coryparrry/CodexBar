@@ -64,7 +64,7 @@ public struct ReplayMetrics: Sendable, Equatable {
     public let interactionAdvanceCount: Int
     /// Unconstrained replayed decisions with a known transcript-write observation under five minutes old.
     public let codingActiveDecisionCount: Int
-    /// Unconstrained active decisions whose selected delay exceeded the five-minute acceptance cap.
+    /// Unconstrained active decisions whose selected delay exceeded the one-minute acceptance cap.
     public let codingActiveDelayViolationCount: Int
     /// Number of independently simulated awake/run segments contributing to these metrics.
     public let segmentCount: Int

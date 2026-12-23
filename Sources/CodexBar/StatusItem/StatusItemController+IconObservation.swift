@@ -41,6 +41,9 @@ extension StatusItemController {
         }
         let source = self.menuBarUsageSource(for: provider)
         let snapshot = source.snapshot
+        if self.usesCodexFocus {
+            return "codexFocus=" + self.codexFocusUsage(source: source).title
+        }
         let style = self.store.style(for: provider)
         let resolved = self.resolvedMenuBarIconPercents(
             provider: provider,

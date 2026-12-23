@@ -1,3 +1,4 @@
+import AdaptiveRefreshCore
 import Foundation
 
 /// Simulates the live timer loop (`decide` → sleep → refresh → `decide` → ...) over a trace's
@@ -140,7 +141,8 @@ public enum ReplayEngine {
                activityAge < 5 * 60
             {
                 codingActiveDecisionCount += 1
-                if decision.delaySeconds.map({ $0 <= 0 || $0 > 5 * 60 }) ?? true {
+                let cap = TimeInterval(AdaptiveRefreshPolicyCore.codingActivityDelayCap.components.seconds)
+                if decision.delaySeconds.map({ $0 <= 0 || $0 > cap }) ?? true {
                     codingActiveDelayViolationCount += 1
                 }
             }

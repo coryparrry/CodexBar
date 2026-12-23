@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -26,7 +27,7 @@ class NativeTestRunnerTests(unittest.TestCase):
             "from pathlib import Path\n"
             "keys = ['CODEXBAR_TEST_CODEX_FILE_ISOLATION', 'CODEXBAR_TEST_SESSION_FILE_ISOLATION', "
             "'CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS', 'CODEXBAR_TEST_CODEX_FILE_FIXTURES', "
-            "'DYLD_FRAMEWORK_PATH', 'MAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES']\n"
+            "'CODEXBAR_EDIT_TEST_FILES', 'DYLD_FRAMEWORK_PATH', 'MAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES']\n"
             "Path(os.environ['NATIVE_TEST_CAPTURE']).write_text(json.dumps("
             "{'arguments': sys.argv[1:], 'environment': {key: os.environ.get(key) for key in keys}}))\n"
             "if sys.argv[1:] == ['test', 'list']: print('CodexBarTests.FixtureTests/example()')\n"
@@ -64,11 +65,37 @@ class NativeTestRunnerTests(unittest.TestCase):
             "CODEXBAR_TEST_SESSION_FILE_ISOLATION": "1",
             "CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS": "1",
             "CODEXBAR_TEST_CODEX_FILE_FIXTURES": None,
+            "CODEXBAR_EDIT_TEST_FILES": None,
             "DYLD_FRAMEWORK_PATH": None,
             "MAKEFLAGS": None,
             "MFLAGS": None,
             "MAKEOVERRIDES": None,
         })
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS test product")
+    def test_edit_files_use_separate_products_and_preserve_filter_and_isolation(self):
+        result = self.run_command(["make", "-s", "test-edit",
+                                   "FILES=OpenAIDashboardCacheMaintenanceTests.swift CodexFocusTests CodexFocusTests",
+                                   "FILTER=CodexFocusTests|OpenAIDashboardCacheMaintenanceTests"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        captured = json.loads(self.capture.read_text())
+        self.assertEqual(captured["environment"]["CODEXBAR_EDIT_TEST_FILES"],
+                         "CodexFocusTests OpenAIDashboardCacheMaintenanceTests")
+        self.assertEqual(captured["environment"]["CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS"], "1")
+        self.assertEqual(captured["arguments"], [
+            "test", "--no-parallel", "--scratch-path", str(ROOT / ".build/test-edit"),
+            "--disable-index-store", "-debug-info-format", "none",
+            "--filter", "CodexFocusTests|OpenAIDashboardCacheMaintenanceTests",
+        ])
+
+    def test_invalid_file_requests_cannot_run_a_full_build_or_evaluate_make(self):
+        sentinel = self.directory / "not-created"
+        for names in ["", "../Other", f"$(shell touch {sentinel})", f"' ; touch {sentinel} #"]:
+            with self.subTest(names=names):
+                result = self.run_command(["make", "-s", "test-edit", f"FILES={names}"])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(sentinel.exists())
+                self.assertFalse(self.capture.exists())
 
     def test_make_filters_cannot_execute_make_or_shell_expressions(self):
         sentinel = self.directory / "must-not-exist"
@@ -146,6 +173,7 @@ class NativeTestRunnerTests(unittest.TestCase):
                 self.assertIsNone(json.loads(self.capture.read_text())["environment"]["CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS"])
 
     def test_both_runners_override_inherited_unsafe_test_environment(self):
+        self.environment["CODEXBAR_EDIT_TEST_FILES"] = "FixtureTests"
         self.environment["CODEXBAR_SUPPRESS_TEST_KEYCHAIN_ACCESS"] = "0"
         for runner in ["test.sh", "test_fast.sh"]:
             with self.subTest(runner=runner):
@@ -156,6 +184,17 @@ class NativeTestRunnerTests(unittest.TestCase):
                 self.assertEqual(environment["CODEXBAR_TEST_CODEX_FILE_ISOLATION"], "1")
                 self.assertEqual(environment["CODEXBAR_TEST_SESSION_FILE_ISOLATION"], "1")
                 self.assertIsNone(environment["CODEXBAR_TEST_CODEX_FILE_FIXTURES"])
+                self.assertIsNone(environment["CODEXBAR_EDIT_TEST_FILES"])
+
+    def test_git_config_is_scrubbed_as_a_unit_before_running_fixtures(self):
+        self.environment.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="test.sentinel",
+                                GIT_CONFIG_VALUE_0="fixture", GIT_CONFIG_PARAMETERS="'test.other'='fixture'")
+        result = self.run_command(["bash", "-ec", """
+            source Scripts/test_environment.sh
+            [[ -z ${GIT_CONFIG_COUNT+x}${GIT_CONFIG_KEY_0+x}${GIT_CONFIG_VALUE_0+x}${GIT_CONFIG_PARAMETERS+x} ]]
+            git -C "$(dirname "$NATIVE_TEST_CAPTURE")" config --list >/dev/null
+        """])
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_all_test_entry_points_scrub_secret_names(self):
         sensitive_names = [
@@ -201,6 +240,38 @@ class NativeTestRunnerTests(unittest.TestCase):
                     "secrets_absent": True, "ci_preserved": True, "flag_preserved": True,
                     "local_dependency_preserved": True,
                 })
+
+
+@unittest.skipUnless(sys.platform == "darwin", "macOS test product")
+class EditManifestTests(unittest.TestCase):
+    def test_file_selection_switches_without_narrowing_the_default_package(self):
+        with tempfile.TemporaryDirectory(prefix="codexbar-edit-manifest-") as scratch:
+            def test_targets(selection=None):
+                environment = os.environ.copy()
+                environment.pop("CODEXBAR_EDIT_TEST_FILES", None)
+                if selection:
+                    environment["CODEXBAR_EDIT_TEST_FILES"] = selection
+                result = subprocess.run(
+                    ["swift", "package", "--scratch-path", scratch, "dump-package"],
+                    cwd=ROOT, env=environment, capture_output=True, text=True, timeout=60, check=True,
+                )
+                return {target["name"]: target.get("sources") for target in json.loads(result.stdout)["targets"]
+                        if target["type"] == "test"}
+
+            self.assertEqual(test_targets("CodexAccountScopedRefreshTests+TransportRetention"), {
+                "CodexBarTests": [
+                    "CodexBarTests/CodexAccountScopedRefreshTests+TransportRetention.swift",
+                    "CodexBarTests/CodexAccountScopedRefreshTests.swift",
+                    "CodexBarTests/TestBuildProducts.swift",
+                ],
+            })
+            self.assertEqual(test_targets("CodexFocusTests"), {
+                "CodexBarTests": ["CodexBarTests/CodexFocusTests.swift", "CodexBarTests/TestBuildProducts.swift"],
+            })
+            normal = test_targets()
+            self.assertIsNone(normal["CodexBarTests"])
+            self.assertIn("CodexBarPluginTests", normal)
+            self.assertIn("CodexBarLinuxTests", normal)
 
 
 class TestGroupTests(unittest.TestCase):

@@ -8,7 +8,9 @@ extension StatusItemController {
         self.menuBarCountdownRefreshTask?.cancel()
         self.menuBarCountdownRefreshTask = nil
 
-        var delays: [TimeInterval] = []
+        var delays = self.codexPinDisplays.values.compactMap { display in
+            display.nextReset.map { max(0, $0.timeIntervalSince(now)) + Self.menuBarCountdownRefreshEpsilon }
+        }
         let providers = self.menuBarRefreshProviders(mergeIcons: self.shouldMergeIcons)
         let displayMode = self.settings.menuBarDisplayMode
         let refreshLegacyResets = self.settings.menuBarShowsBrandIconWithPercent
@@ -16,7 +18,12 @@ extension StatusItemController {
 
         var countdownResetDates: [Date] = []
         var absoluteResetDates: [Date] = []
-        for provider in providers {
+        if self.usesCodexFocus {
+            // Provider-specific by design: refresh at the reset times of the visible Codex rings.
+            let usage = self.codexFocusUsage(source: self.menuBarUsageSource(for: .codex), now: now)
+            absoluteResetDates = usage.lanes.compactMap(\.window.resetsAt)
+        }
+        for provider in providers where !self.usesCodexFocus {
             let resolution = self.renderedMenuBarLayoutResolution(forInstanceID: provider)
             if !resolution.usesLegacyRendering,
                self.settings.menuBarIconStyle == .iconAndPercent
@@ -42,7 +49,7 @@ extension StatusItemController {
             guard refreshLegacyResets, let builtIn = provider.firstPartyProvider else { continue }
             let resetDates = self.menuBarDisplayedResetDates(for: builtIn, now: now)
             switch self.settings.resetTimeDisplayStyle {
-            case .countdown:
+            case .countdown, .combined:
                 countdownResetDates.append(contentsOf: resetDates)
             case .absolute:
                 absoluteResetDates.append(contentsOf: resetDates)

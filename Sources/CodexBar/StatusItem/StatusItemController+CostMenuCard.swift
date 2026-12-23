@@ -11,17 +11,17 @@ private struct CostMenuCardRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(self.title)
-                .font(.system(size: NSFont.menuFont(ofSize: 0).pointSize))
+                .font(.headline)
                 .lineLimit(1)
             ForEach(self.detailLines.indices, id: \.self) { index in
                 Text(self.detailLines[index])
-                    .font(.system(size: NSFont.smallSystemFontSize))
+                    .font(.subheadline.monospacedDigit())
                     .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
         }
-        .padding(.leading, 20)
+        .padding(.leading, UsageMenuCardLayout.horizontalPadding)
         .padding(.trailing, 28)
         .padding(.vertical, 6)
         .frame(width: self.width, alignment: .leading)
@@ -81,6 +81,7 @@ extension StatusItemController {
     {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         item.isEnabled = true
+        item.image = NSImage(systemSymbolName: "chart.xyaxis.line", accessibilityDescription: nil)
         item.representedObject = "menuCardCost"
         item.submenu = submenu
         // Submenu cost rows already show these details; keep tooltips only for inline rows

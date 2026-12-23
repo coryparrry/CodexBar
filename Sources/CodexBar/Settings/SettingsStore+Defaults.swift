@@ -300,6 +300,11 @@ extension SettingsStore {
         set { self.setDefault(\.usageBarsShowUsed, newValue, key: "usageBarsShowUsed") }
     }
 
+    var resetTimesShowBoth: Bool {
+        get { self.defaultsState.resetTimesShowBoth }
+        set { self.setDefault(\.resetTimesShowBoth, newValue, key: "resetTimesShowBoth") }
+    }
+
     var resetTimesShowAbsolute: Bool {
         get { self.defaultsState.resetTimesShowAbsolute }
         set { self.setDefault(\.resetTimesShowAbsolute, newValue, key: "resetTimesShowAbsolute") }
@@ -898,6 +903,11 @@ extension SettingsStore {
     var jetbrainsIDEBasePath: String {
         get { self.defaultsState.jetbrainsIDEBasePath }
         set { self.setDefault(\.jetbrainsIDEBasePath, newValue, key: "jetbrainsIDEBasePath") }
+    }
+
+    var codexFocusMenu: Bool {
+        get { self.defaultsState.codexFocusMenu }
+        set { self.setDefault(\.codexFocusMenu, newValue, key: "codexFocusMenu") }
     }
 
     var mergeIcons: Bool {

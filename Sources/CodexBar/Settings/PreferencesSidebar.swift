@@ -11,12 +11,14 @@ struct SettingsSidebarView: View {
     var onSelectAbout: () -> Void = {}
     var showsSortToolbar = true
     @State private var searchText = ""
+    @FocusState.Binding var searchFocused: Bool
     @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         if #available(macOS 26.0, *) {
             self.content
                 .searchable(text: self.$searchText, placement: .sidebar, prompt: L("Search settings"))
+                .searchFocused(self.$searchFocused)
                 .toolbar {
                     SettingsSidebarSortToolbar(
                         settings: self.settings,
@@ -29,7 +31,9 @@ struct SettingsSidebarView: View {
         } else {
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
-                    SettingsSidebarSearchField(searchText: self.$searchText)
+                    SettingsSidebarSearchField(
+                        searchText: self.$searchText,
+                        isFocused: self.$searchFocused)
                     SettingsSidebarSortToggle(
                         settings: self.settings,
                         isOn: self.sortShortcut,
@@ -67,17 +71,17 @@ struct SettingsSidebarView: View {
     }
 
     private static let appPanes: [SettingsSidebarAppPane] = [
-        SettingsSidebarAppPane(pane: .general, systemImage: "gearshape.fill", color: .gray),
-        SettingsSidebarAppPane(pane: .iCloudSync, systemImage: "icloud.fill", color: .blue),
-        SettingsSidebarAppPane(pane: .usageSpend, systemImage: "chart.bar.fill", color: .green),
-        SettingsSidebarAppPane(pane: .notifications, systemImage: "bell.badge.fill", color: .red),
-        SettingsSidebarAppPane(pane: .menuBar, systemImage: "menubar.rectangle", color: .blue),
-        SettingsSidebarAppPane(pane: .menu, systemImage: "filemenu.and.selection", color: .teal),
-        SettingsSidebarAppPane(pane: .advanced, systemImage: "slider.horizontal.3", color: .purple),
-        SettingsSidebarAppPane(pane: .hooks, systemImage: "bolt.horizontal.circle.fill", color: .orange),
-        SettingsSidebarAppPane(pane: .plugins, systemImage: "puzzlepiece.extension.fill", color: .indigo),
-        SettingsSidebarAppPane(pane: .about, systemImage: "info.circle.fill", color: .green),
-        SettingsSidebarAppPane(pane: .debug, systemImage: "ladybug.fill", color: .red),
+        SettingsSidebarAppPane(pane: .general, systemImage: "gearshape"),
+        SettingsSidebarAppPane(pane: .iCloudSync, systemImage: "icloud"),
+        SettingsSidebarAppPane(pane: .usageSpend, systemImage: "chart.bar"),
+        SettingsSidebarAppPane(pane: .notifications, systemImage: "bell.badge"),
+        SettingsSidebarAppPane(pane: .menuBar, systemImage: "menubar.rectangle"),
+        SettingsSidebarAppPane(pane: .menu, systemImage: "filemenu.and.selection"),
+        SettingsSidebarAppPane(pane: .advanced, systemImage: "slider.horizontal.3"),
+        SettingsSidebarAppPane(pane: .hooks, systemImage: "bolt.horizontal.circle.fill"),
+        SettingsSidebarAppPane(pane: .plugins, systemImage: "puzzlepiece.extension"),
+        SettingsSidebarAppPane(pane: .about, systemImage: "info.circle.fill"),
+        SettingsSidebarAppPane(pane: .debug, systemImage: "ladybug.fill"),
     ]
 
     private var filteredAppPanes: [SettingsSidebarAppPane] {
@@ -92,7 +96,7 @@ struct SettingsSidebarView: View {
                 if item.pane == .about {
                     SettingsSidebarAboutRow(onSelect: self.onSelectAbout)
                 } else {
-                    SettingsSidebarPaneRow(pane: item.pane, systemImage: item.systemImage, color: item.color)
+                    SettingsSidebarPaneRow(pane: item.pane, systemImage: item.systemImage)
                 }
             }
         }
@@ -216,18 +220,16 @@ extension SettingsStore {
 private struct SettingsSidebarAppPane: Hashable {
     let pane: SettingsPane
     let systemImage: String
-    let color: Color
 }
 
 @MainActor
 private struct SettingsSidebarPaneRow: View {
     let pane: SettingsPane
     let systemImage: String
-    let color: Color
 
     var body: some View {
         HStack(spacing: 8) {
-            SettingsIconChip(systemImage: self.systemImage, color: self.color)
+            SettingsPaneIcon(systemImage: self.systemImage)
             Text(self.pane.title)
         }
         .tag(self.pane)
@@ -244,10 +246,10 @@ private struct SettingsSidebarAboutRow: View {
                 Image(nsImage: icon)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: SettingsIconChip.side, height: SettingsIconChip.side)
+                    .frame(width: SettingsPaneIcon.side, height: SettingsPaneIcon.side)
                     .accessibilityHidden(true)
             } else {
-                SettingsIconChip(systemImage: "info.circle.fill", color: .green)
+                SettingsPaneIcon(systemImage: "info.circle.fill")
             }
             Text(SettingsPane.about.title)
         }
@@ -394,6 +396,7 @@ private struct SettingsSidebarProviderOrderBanner: View {
 
 private struct SettingsSidebarSearchField: View {
     @Binding var searchText: String
+    @FocusState.Binding var isFocused: Bool
 
     var body: some View {
         HStack(spacing: 5) {
@@ -403,6 +406,7 @@ private struct SettingsSidebarSearchField: View {
 
             TextField(L("Search settings"), text: self.$searchText)
                 .textFieldStyle(.plain)
+                .focused(self.$isFocused)
 
             if !self.searchText.isEmpty {
                 Button {

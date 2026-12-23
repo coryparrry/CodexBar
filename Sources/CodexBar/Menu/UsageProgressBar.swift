@@ -73,9 +73,13 @@ struct UsageProgressBar: View {
             if fillWidth > 0 {
                 let fillRect = CGRect(x: 0, y: 0, width: min(fillWidth, size.width), height: size.height)
                 let fillPath = Path { p in p.addRoundedRect(in: fillRect, cornerSize: cornerSize) }
+                let color = MenuHighlightStyle.progressTint(self.isHighlighted, fallback: self.tint)
                 context.fill(
                     fillPath,
-                    with: .color(MenuHighlightStyle.progressTint(self.isHighlighted, fallback: self.tint)))
+                    with: .linearGradient(
+                        Gradient(colors: [color.opacity(0.78), color]),
+                        startPoint: .zero,
+                        endPoint: CGPoint(x: fillRect.maxX, y: 0)))
             }
 
             for marker in markers {
@@ -127,7 +131,7 @@ struct UsageProgressBar: View {
                 context.fill(stripes.center.applying(shift), with: .color(stripeColor))
             }
         }
-        .frame(height: 6)
+        .frame(height: 7)
         .accessibilityLabel(self.accessibilityLabel)
         .accessibilityValue(self.markerAccessibilityValue(markers))
     }

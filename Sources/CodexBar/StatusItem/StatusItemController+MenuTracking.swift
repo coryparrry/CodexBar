@@ -76,6 +76,10 @@ extension StatusItemController {
                 deferParentRebuildDuringTracking: deferOpenParentMenuRebuild)
             return
         }
+        if self.usesCodexFocus, let menu = self.mergedMenu {
+            self.prepareClosedFocusMenu(menu)
+            return
+        }
         if allowStaleContentDuringDataRefresh, self.cancelNonRequiredClosedMenuPreparation() { return }
         self.prepareAttachedClosedMenusIfNeeded()
     }
@@ -94,6 +98,10 @@ extension StatusItemController {
     func prepareAttachedClosedMenusIfNeeded() {
         guard self.isMenuRefreshEnabled else { return }
         guard self.openMenus.isEmpty else { return }
+        if self.usesCodexFocus, let menu = self.mergedMenu {
+            self.prepareClosedFocusMenu(menu)
+            return
+        }
         guard !self.isMenuDataRefreshInFlight else { return }
         let menus = self.attachedMenusForClosedPreparation()
         let preparationPlan = self.menuSession.closedPreparationPlan(
@@ -206,8 +214,16 @@ extension StatusItemController {
         self.removeMenuTrackingState(key)
     }
 
+    private func prepareClosedFocusMenu(_ menu: NSMenu) {
+        // Coalesce bursts without moving the deadline on every provider update.
+        guard self.menuNeedsRefresh(menu), self.closedMenuRebuildTasks[ObjectIdentifier(menu)] == nil else { return }
+        self.rebuildClosedMenuIfNeeded(menu)
+    }
+
     func handleClosedPersistentMenuNeedingRefresh(_ menu: NSMenu) {
-        if menu === self.mergedMenu {
+        if menu === self.mergedMenu, self.usesCodexFocus {
+            if self.openMenus.isEmpty { self.prepareClosedFocusMenu(menu) }
+        } else if menu === self.mergedMenu {
             // menuWillOpen repopulates the merged menu. Avoid hosting-view layout on dismiss and store ticks (#1274).
             self.menuSession.deferUntilNextOpen(ObjectIdentifier(menu))
         } else {
@@ -217,6 +233,14 @@ extension StatusItemController {
 
     func refreshMenuForOpenIfNeeded(_ menu: NSMenu, provider: UsageProvider?) {
         self.menuSession.clearNextOpenDeferral(ObjectIdentifier(menu))
+        let renderedFocus = menu.items.first?.representedObject as? String == "codexFocus"
+        let focus = self.usesCodexFocus
+        if focus, renderedFocus, self.reusePreparedFocus(menu, now: Date()) { return }
+        if focus || renderedFocus {
+            self.populateMenu(menu, provider: provider)
+            self.markMenuFresh(menu)
+            return
+        }
         let weeklyOrderChanged = self.weeklyMenuOrderChanged(in: menu)
         guard weeklyOrderChanged || self.menuNeedsRefresh(menu) else { return }
         if !weeklyOrderChanged, self.canPreserveStaleMenuContentForInstantOpen(menu) {
@@ -239,6 +263,34 @@ extension StatusItemController {
         }
         self.populateMenu(menu, provider: provider)
         self.markMenuFresh(menu)
+    }
+
+    private func reusePreparedFocus(_ menu: NSMenu, now: Date) -> Bool {
+        let key = ObjectIdentifier(menu)
+        let dirty = self.menuNeedsRefresh(menu)
+        // Provider-specific by design: reuse requires the same Codex account, settings and dashboard access.
+        guard let prepared = (menu as? StatusItemMenu)?.preparedFocus,
+              !dirty || self.menuSession.canPreserveStaleContent(for: key),
+              prepared.isCurrent(at: now),
+              prepared.hidesPersonalInfo == self.settings.hidePersonalInfo,
+              prepared.source == self.settings.codexActiveSource,
+              prepared.owner == self.store.lastCodexUsagePublicationGuard,
+              prepared.configRevision == self.settings.providerConfigRevision(for: .codex),
+              prepared.dashboardAuthorized == self.store.openAIDashboardAttachmentAuthorized,
+              prepared.recentUpdates
+                  .allSatisfy({ self.store.menuBarSnapshot(for: $0.key.instanceID)?.updatedAt == $0.value }),
+                  self.menuIdentitySignatures[key] == self.menuIdentitySignature(for: [.codex])
+        else { return false }
+        let source = self.menuBarUsageSource(for: .codex)
+        guard !source.isFleet, (source.snapshot == nil) == (prepared.updatedAt == nil) else { return false }
+
+        // A data tick, a newly published snapshot or elapsed relative time can wait for first paint.
+        if self.isMenuRefreshEnabled,
+           dirty || prepared.updatedAt != source.snapshot?.updatedAt || now.timeIntervalSince(prepared.renderedAt) >= 60
+        {
+            self.scheduleOpenMenuRebuildIfStillVisible(menu, provider: .codex, duringTracking: true)
+        }
+        return true
     }
 
     private func weeklyMenuOrderChanged(in menu: NSMenu) -> Bool {
@@ -315,7 +367,8 @@ extension StatusItemController {
 
     func rebuildClosedMenuIfNeeded(_ menu: NSMenu) {
         guard !self.hasPreparedForAppShutdown else { return }
-        guard !self.isMenuDataRefreshInFlight else { return }
+        let focus = menu === self.mergedMenu && self.usesCodexFocus
+        guard focus || !self.isMenuDataRefreshInFlight else { return }
         let key = ObjectIdentifier(menu)
         let provider = self.menuProvider(for: menu)
         let rebuildToken = self.closedMenuRebuildRequests.replaceRequest(for: key)
@@ -337,7 +390,11 @@ extension StatusItemController {
             guard let menu else { return }
             guard self.closedMenuRebuildRequests.isCurrent(rebuildToken, for: key) else { return }
             guard !self.hasPreparedForAppShutdown else { return }
-            guard !self.isMenuDataRefreshInFlight else { return }
+            if focus {
+                guard menu === self.mergedMenu, self.usesCodexFocus else { return }
+            } else if self.isMenuDataRefreshInFlight {
+                return
+            }
             // A delayed prewarm for one menu must never populate while another menu is tracking.
             guard self.openMenus.isEmpty else { return }
             guard self.menuNeedsRefresh(menu) else { return }

@@ -7,6 +7,22 @@ read_when:
 
 # Refresh loop
 
+## Codex Focus menu
+
+The goal is to show the last known usage on the first frame and replace it as fresh data arrives.
+
+- `StatusItemController+MenuTracking` coalesces closed-menu changes into one delayed preparation,
+  even during an active refresh. AppKit layout stays on the main actor. Opening cancels pending preparation.
+- `StatusItemController+CodexFocus` records the card's owner, display policy and earliest quota deadline
+  on `StatusItemMenu`. Data-only changes can reuse the card while the open menu updates. Missing content,
+  structural changes, changed account or privacy state, expired windows and fleet data require a fresh render.
+  The cold path can still pay layout cost. This adds no on-disk account cache.
+- `StatusItemController+Menu` waits 150 ms before checking for due usage in the still-open menu.
+  Fixed, adaptive and power-adjusted intervals govern age-based refresh. Manual mode skips this age check.
+  Existing missing-data retries and refresh-all settings still apply. Dashboard work waits until dismissal.
+- Verify with `StatusMenuFocusOpenTests.swift` using a real hosted card and stubbed provider updates.
+  Check item reuse, in-place replacement, quota expiry, privacy, account changes and refresh cadence.
+
 ## Cadence
 - `RefreshFrequency`: Manual, 1m, 2m, 5m, 15m, 30m, Adaptive (fresh-install default), and
   Adaptive (agent-aware).
@@ -43,13 +59,13 @@ read_when:
   | Condition | Delay | Reason |
   |---|---:|---|
   | Low Power Mode enabled, or thermal state `.serious`/`.critical` | 30 min | `constrained` |
+  | Local Codex or Claude transcript activity observed less than 5 min ago | 1 min | `codingActivity` |
   | Menu opened at most 5 min ago (including future/clock-adjusted timestamps) | 2 min | `recentInteraction` |
   | Menu opened more than 5 min and at most 1 h ago | 5 min | `warm` |
-  | Local Codex or Claude transcript activity observed less than 5 min ago, when the menu rule would be slower | 5 min | `codingActivity` |
   | Menu opened 1–4 h ago | 15 min | `idle` |
   | No recorded menu open, or opened 4+ h ago | 30 min | `longIdle` |
 
-- Every decision falls in the 2–30 min range by construction. Deliberately excludes quota, latency, error,
+- Every decision falls in the 1–30 min range by construction. Deliberately excludes quota, latency, error,
   account, and time-of-day signals.
 - `UsageStore` tracks `lastMenuOpenAt` and `lastCodingActivityAt` in memory only (never persisted; both reset on
   launch). A menu open can bring either adaptive mode forward. A newer local activity observation can affect only
@@ -76,7 +92,7 @@ read_when:
   Tailscale discovery and SSH remain behind the Agent Sessions setting. The activity timestamp is not persisted, logged, or uploaded, and it is
   cleared when consent is revoked.
 - Process recognition remains an identity-enrichment boundary, not a prerequisite for the rollout-mtime activity
-  signal. Sync or restore tools updating rollout mtimes can also select the five-minute cadence. Plain Adaptive
+  signal. Sync or restore tools updating rollout mtimes can also select the one-minute cadence. Plain Adaptive
   does not use this signal, and remote discovery is unchanged.
 - ChatGPT's Codex `app-server` can authorize the existing session metadata path at exactly
   `/Applications/ChatGPT.app/Contents/Resources/codex` or
@@ -89,7 +105,10 @@ read_when:
   remain unchanged. Updates trigger a new assessment; missing metadata and failed assessments are never cached.
   A matching process name or command line alone is insufficient. Home-directory installations, temporary paths,
   and similarly named bundles do not qualify for this app-server gate. Recent rollout modification times determine
-  coding activity; the app-server's presence alone never keeps the 5-minute cadence active.
+  coding activity; the app-server's presence alone never keeps the one-minute cadence active.
+- During active coding, `UsageStore+AdaptiveRefresh` counts fetch time toward the 60 seconds between
+  starts and skips missed ticks. At five minutes without new activity, the next decision uses the normal
+  menu schedule. The activity scanner still runs every 30 seconds when permitted.
 - Each adaptive tick recomputes the delay after the previous refresh completes, sleeps, then calls the same
   `UsageStore.refresh()` used by fixed-interval mode, so the existing `isRefreshing` coalescing guard still
   applies — only one provider-batch refresh runs at a time regardless of cadence mode.
@@ -103,3 +122,86 @@ read_when:
 - Auto-seed a log if none exists via `codex exec --skip-git-repo-check --json "ping"` (currently not executed).
 
 See also: `docs/status.md`, `docs/ui.md`.
+
+## Codex spending load plan
+
+The first cached spend read runs at user-initiated priority on the existing serial
+`CostUsageScanExecutor` queue. A busy Mac can otherwise delay the first visible
+totals for many seconds. It still waits for work already on that queue. Background
+catch-up and file scanning keep their normal scheduling.
+
+- `CostUsageFetcher` asks the Codex scanner to update the ledger and then builds
+  the published report from the committed view. The standalone daily API still
+  produces a report. A bounded scan can still retain an earlier report.
+- In `Sources/CodexBarCore/Vendored/CostUsage`, the project and session projections
+  share the daily report's pricing settings and skip unused time buckets. The
+  top-level report keeps hourly and exact quota-window data. Per-file and project
+  pricing reconciliation stays separate to preserve totals.
+- Keep the previous parser hash compatible in `CostUsageStore` because this change
+  affects report preparation only. A needless rebuild would slow the first load.
+
+Check the work counts in `CostUsageStoreReadWorkTests`, migration coverage in
+`CostUsageStoreTests`, and serial execution and cancellation in
+`CostUsageScanExecutorTests`. For timing, use a private SQLite backup and the
+same pricing catalog, disable optional sources, and compare cold and repeated
+cached loads in separate processes. Check daily values and session counts.
+Record process CPU time alongside wall time because other builds affect both
+scheduling and elapsed time. These timings exclude network probes and UI rendering.
+
+### Local measurements on 20 December 2026
+
+A local harness called `CostUsageFetcher.loadCachedCodexTokenSnapshotResult`
+with Pi disabled. Each pair used the same 45 MB SQLite backup and pricing
+catalog, a fresh process, and a second read inside that process. The original
+debug build was measured on the pre-change ledger. The new builds adopted that
+ledger on first read. All comparisons returned 286 sessions, 17 projects and
+nine daily entries. Daily JSON matched within 1e-12 absolute or relative
+floating-point tolerance.
+
+| Build | First read, seconds | Repeat, seconds | First read CPU, seconds |
+| --- | --- | --- | --- |
+| Original debug | 44.04, 9.94, 6.43 | 26.55, 11.16, 5.64 | 3.97, 3.58, 3.53 |
+| Updated debug | 3.55, 6.44, 3.26 | 4.11, 3.69, 2.67 | 2.58, 2.85, 2.66 |
+| Updated release | 1.25, 0.83, 0.84 | 0.76, 0.59, 1.27 | 1.03, 0.68, 0.68 |
+
+The Mac was also compiling other projects. CPU contention varied substantially,
+particularly during the first debug pair. The release numbers describe the local
+build delivered here. Only the debug comparison isolates the build configuration.
+The four-file synthetic refresh built six reports, down from seven, while keeping
+the complete snapshot equal to the reference.
+
+The packaged arm64 app passed the isolated launch check. On a normal restart
+the app logged a successful 1.00-second Codex cost refresh. The optional provider
+storage directory walk remained active during the nine-second launch sample,
+after costs were available. This separate background scan remains a source of
+CPU and disk activity. No full menu interaction or provider latency benchmark
+was performed.
+
+### Follow-up plan for provider storage
+
+The launch sample showed sustained directory enumeration after the cost refresh.
+Keep the existing opt-in, background queue, refresh intervals and cancellation checks.
+In `Sources/CodexBarCore/ProviderStorageFootprint.swift`, reuse each root child's
+path and avoid opening confirmed empty, readable directories on macOS. The count
+key must be read separately because a mixed metadata request can hide regular
+file sizes. Missing counts and unreadable directories must still allow traversal
+and error reporting.
+
+Verify with `ProviderStorageFootprintTests`, including hidden files, sibling
+attribution, permission errors, literal names, symlinks and a directory populated
+between scans. Compare original and updated optimised scans of the same tree
+without modifying the files. Active logs can change size during a comparison.
+
+On 20 December 2026, standalone `swiftc -O` builds of the two scanner versions
+walked the live Codex home three times each while other builds ran. Median
+wall time fell from 15.89 to 9.91 seconds and process CPU time from 12.73 to
+7.38 seconds. In the final pair only the active sessions and turn metadata
+write-ahead log differed. A separate comparison of the temporary subtree
+matched all 79,793 component sizes and the 155,100,499-byte total. These
+timings cover optional background work, separate from the first spending result.
+
+A follow-up harness linked the actual release CodexBarCore object. In the final
+back-to-back comparison all 97 component sizes and the entire 35,397,739,009-byte
+total matched. The release scanner took 4.14 seconds against 7.17 seconds for
+the original standalone scanner. Filesystem caching and concurrent builds vary,
+so the paired observations are local measurements.

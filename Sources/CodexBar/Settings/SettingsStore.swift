@@ -281,6 +281,7 @@ final class SettingsStore {
     @ObservationIgnored var selectedMenuProviderRawStorage: String?
     @ObservationIgnored private nonisolated(unsafe) var lowPowerModeObserver: NSObjectProtocol?
     var defaultsState: SettingsDefaultsState
+    var codexMenuBarPins: [CodexMenuBarPin]
     var providerSwitcherShortcuts = ProviderSwitcherShortcuts.defaults
     var configRevision: Int = 0
     var providerDetailSettingsRevision: Int = 0
@@ -411,6 +412,7 @@ final class SettingsStore {
         _ = Self.initializeOpenAIWebAccessPreference(
             userDefaults: userDefaults, config: config, hadExistingConfig: hadExistingConfig)
         self.userDefaults = userDefaults
+        self.codexMenuBarPins = CodexMenuBarPin.load(from: userDefaults)
         self.configStore = configStore
         self.keychainAccessPolicy = keychainAccessPolicy
         self.legacyCredentialStores = legacyStores
@@ -624,6 +626,7 @@ extension SettingsStore {
                 ?? WorkdayTickAppearance.subtle.rawValue,
             usageBarsShowUsed: storedBool("usageBarsShowUsed"),
             resetTimesShowAbsolute: storedBool("resetTimesShowAbsolute"),
+            resetTimesShowBoth: storedBool("resetTimesShowBoth"),
             providerChangelogLinksEnabled: storedBool("providerChangelogLinksEnabled"),
             highlightMenuCardsOnHover: Self.loadBoolDefault(
                 "highlightMenuCardsOnHover",
@@ -702,6 +705,7 @@ extension SettingsStore {
                 fallback: false,
                 from: userDefaults),
             jetbrainsIDEBasePath: userDefaults.string(forKey: "jetbrainsIDEBasePath") ?? "",
+            codexFocusMenu: storedBool("codexFocusMenu"),
             mergeIcons: storedBool("mergeIcons", fallback: true),
             mergedOverviewLayoutRaw: userDefaults.string(forKey: "mergedOverviewLayout")
                 ?? MergedOverviewLayout.detailed.rawValue,

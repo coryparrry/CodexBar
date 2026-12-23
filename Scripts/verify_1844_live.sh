@@ -86,8 +86,10 @@ log "Phase 1: ownership, routing, account, config, session, and prompt-safety te
 # SwiftPM's test helper does not add binary-target frameworks to the runtime search
 # path on a fresh macOS build. Keep Phase 1 self-contained so a clean verifier
 # checkout exercises tests instead of relying on a previously warmed build tree.
+source "$ROOT/Scripts/package_product_paths.sh"
+PACKAGE_SWIFTPM_SCRATCH=$(codexbar_package_scratch_path "$ROOT")
 TEST_FRAMEWORK_PATH="$(
-  /usr/bin/find "$ROOT/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework" \
+  /usr/bin/find "$PACKAGE_SWIFTPM_SCRATCH/artifacts/sparkle/Sparkle/Sparkle.xcframework" \
     -maxdepth 2 -type d -name Sparkle.framework -print -quit 2>/dev/null
 )"
 if [[ -z "$TEST_FRAMEWORK_PATH" ]]; then

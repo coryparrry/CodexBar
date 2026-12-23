@@ -69,6 +69,6 @@ struct AdaptiveRefreshPolicyTests {
             lowPowerModeEnabled: false,
             thermalState: .nominal)
         #expect(decision.reason == .codingActivity)
-        #expect(decision.delay == .seconds(5 * 60))
+        #expect(decision.delay == .seconds(60))
     }
 }

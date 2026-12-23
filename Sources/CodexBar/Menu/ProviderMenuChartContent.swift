@@ -190,7 +190,6 @@ struct ProviderMenuChartPicker: View {
             }
         }
         .padding(2)
-        .background(Capsule().fill(MenuHighlightStyle.secondary(self.isHighlighted).opacity(0.12)))
         .fixedSize()
         .menuCardInteractiveControl()
         .accessibilityElement(children: .contain)

@@ -396,6 +396,10 @@ extension UsageMenuCardView.Model {
             (current.resetText == nil) == (candidate.resetText == nil) &&
             (current.detailText == nil) == (candidate.detailText == nil) &&
             current.cardStyle == candidate.cardStyle &&
+            (current.dailyTargetText != nil || candidate.dailyTargetText == nil) &&
+            (!(0...100).contains(current.percent) || (0...100).contains(candidate.percent)) &&
+            // A measured scale can lose its marker in place. A ring has no room to add a scale.
+            (!current.usesMenuRing || candidate.usesMenuRing) &&
             (candidate.linePresentation(title: candidate.title).metaText == nil ||
                 current.linePresentation(title: current.title).metaText != nil)
     }
@@ -835,6 +839,8 @@ extension UsageMenuCardView.Model {
             }
             let statusText: String? = if usageKnown {
                 nil
+            } else if namedWindow.isBlockedByWeeklyLimit {
+                L("Weekly limit reached")
             } else if let resetText {
                 "\(L("Unavailable")) - \(resetText)"
             } else {
@@ -846,6 +852,8 @@ extension UsageMenuCardView.Model {
                     of: #"\s+only\s*$"#, with: "", options: [.regularExpression, .caseInsensitive]))
             } else if input.provider == .doubao, namedWindow.id.contains("-team-") {
                 "\(L(namedWindow.title)) (\(L("Team")))"
+            } else if AntigravityStatusSnapshot.isQuotaSummaryWindowID(namedWindow.id) {
+                AntigravityQuotaFamilyVisibility.localizedTitle(namedWindow.title)
             } else {
                 L(namedWindow.title)
             }

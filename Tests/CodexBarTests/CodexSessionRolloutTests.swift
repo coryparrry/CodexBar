@@ -377,7 +377,7 @@ struct CodexSessionRolloutTests {
     }
 
     @Test(arguments: Self.chatGPTExecutables, [30.0, 6 * 60.0])
-    func `chatgpt rollout freshness controls five versus thirty minute cadence`(
+    func `chatgpt rollout freshness controls one versus thirty minute cadence`(
         executable: String, age: TimeInterval) async throws
     {
         let now = Date()
@@ -393,7 +393,7 @@ struct CodexSessionRolloutTests {
             thermalState: .nominal)
 
         #expect(decision.reason == (age < 300 ? .codingActivity : .longIdle))
-        #expect(decision.delay == .seconds(age < 300 ? 300 : 1800))
+        #expect(decision.delay == .seconds(age < 300 ? 60 : 1800))
     }
 
     @Test(arguments: Self.chatGPTExecutables)

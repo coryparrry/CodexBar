@@ -327,8 +327,20 @@ private struct UsageMenuCardHeaderView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: UsageMenuCardLayout.headerLineSpacing) {
             HStack(alignment: .firstTextBaseline, spacing: UsageMenuCardLayout.headerColumnSpacing) {
-                UsageMenuCardTitleView(title: self.model.providerName)
-                Spacer()
+                HStack(spacing: 7) {
+                    if let icon = ProviderBrandIcon.image(for: self.model.provider) {
+                        Image(nsImage: icon)
+                            .renderingMode(.template)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 17, height: 17)
+                            .foregroundStyle(MenuHighlightStyle.primary(self.isHighlighted))
+                            .accessibilityHidden(true)
+                    }
+                    UsageMenuCardTitleView(title: self.model.providerName)
+                }
+                .layoutPriority(1)
+                Spacer(minLength: 0)
                 Text(self.model.email).font(.subheadline)
                     .foregroundStyle(MenuHighlightStyle.secondary(self.isHighlighted))
                     .lineLimit(1).truncationMode(.middle)
@@ -393,8 +405,7 @@ private struct UsageMenuCardHeaderView: View {
                             Text(plan)
                         }
                     }
-                    .font(.footnote)
-                    .fontWeight(self.model.planEmphasis.isEmphasized ? .semibold : nil)
+                    .usageBadge(emphasized: self.model.planEmphasis.isEmphasized)
                     .foregroundStyle(self.model.planEmphasis.color(highlighted: self.isHighlighted))
                     .lineLimit(1)
                     .layoutPriority(2)
@@ -636,6 +647,10 @@ private struct UsageMenuCardUsageContentView: View {
                 }
                 self.groupHeader("Agent Plan")
                 self.metricRows(split.agent)
+            } else if !self.compactMetrics, MenuQuotaPair.supports(self.layoutModel.metrics),
+                      MenuQuotaPair.supports(self.model.metrics)
+            {
+                MenuQuotaPair(model: self.model)
             } else {
                 self.metricRows(self.model.metrics)
             }
@@ -766,17 +781,16 @@ private struct CreditsBarContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L("Credits"))
-                .font(.body)
-                .fontWeight(.medium)
+            Label(L("Credits"), systemImage: "creditcard")
+                .font(.headline)
             if self.model.creditsShowProgress, let progressPercent = self.model.creditsProgressPercent {
                 UsageProgressBar(
                     percent: min(100, max(0, progressPercent)),
                     tint: self.model.progressColor,
                     accessibilityLabel: L("Credits remaining"))
                 HStack(alignment: .firstTextBaseline) {
-                    Text(self.creditsText).monospacedDigit()
-                        .font(.caption)
+                    Text(self.creditsText)
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit())
                         .lineLimit(1)
                     Spacer()
                     if let scaleText = self.model.creditsScaleText {
@@ -786,8 +800,7 @@ private struct CreditsBarContent: View {
                     }
                 }
             } else {
-                Text(self.creditsText).monospacedDigit()
-                    .font(.caption)
+                Text(self.creditsText).font(.menuValue)
             }
             if let hintText = self.model.creditsHintText, !hintText.isEmpty {
                 Text(hintText)
@@ -1347,13 +1360,6 @@ extension UsageMenuCardView.Model {
         let presentation = ProviderDescriptorRegistry.descriptor(for: input.provider).presentation
         var weeklyResetText = Self.resetText(for: weekly, style: input.resetTimeDisplayStyle, now: input.now)
         var weeklyDetailText: String?
-        if input.provider == .warp,
-           let detail = weekly.resetDescription,
-           !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        {
-            weeklyResetText = nil
-            weeklyDetailText = detail
-        }
         if presentation.menuCard.showsSecondaryBalanceDescription,
            let detail = weekly.resetDescription,
            !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

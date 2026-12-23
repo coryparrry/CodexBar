@@ -95,6 +95,32 @@ struct MenuCardHeightFingerprintTests {
         #expect(one.heightFingerprint(section: "card") != two.heightFingerprint(section: "card"))
     }
 
+    @Test
+    func `adding a pace scale requires remeasurement but a measured bar may lose its marker`() {
+        let ring = Self.model(statusText: nil)
+        var scale = ring
+        scale.metrics[0].pacePercent = 50
+        #expect(!ring.hasCompatibleTrackedLayout(with: scale))
+        #expect(scale.hasCompatibleTrackedLayout(with: ring))
+        #expect(ring.heightFingerprint(section: "card") != scale.heightFingerprint(section: "card"))
+    }
+
+    @Test
+    func `paired quotas reserve fresh space for a target or a value beyond the scale`() {
+        var pair = Self.model(statusText: nil)
+        pair.metrics.append(pair.metrics[0])
+        #expect(MenuQuotaPair.supports(pair.metrics))
+        var target = pair
+        target.metrics[1].dailyTargetText = "Daily target"
+        var excess = pair
+        excess.metrics[1].percent = 101
+        for update in [target, excess] {
+            #expect(!MenuQuotaPair.supports(update.metrics))
+            #expect(!pair.hasCompatibleTrackedLayout(with: update))
+            #expect(pair.heightFingerprint(section: "card") != update.heightFingerprint(section: "card"))
+        }
+    }
+
     private static func model(
         percent: Double = 42,
         percentStyle: UsageMenuCardView.Model.PercentStyle = .left,

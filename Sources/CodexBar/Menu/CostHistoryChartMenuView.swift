@@ -116,7 +116,9 @@ struct CostHistoryChartMenuView: View {
             historyCoverageIsEstablished: self.historyCoverageIsEstablished)
         let selected = self.selectedDateKey.flatMap { key in model.points.last { $0.entry.date == key } }
             ?? model.points.last
-        let tokenValues = model.points.compactMap(\.totalTokens)
+        let tokenValues = self.daily.compactMap(\.totalTokens).filter { $0 >= 0 }
+        let colors: [Color] = ProviderAccentPalette.override(for: self.provider) == nil
+            ? [.teal, .indigo] : [model.barColor, model.barColor.opacity(0.65)]
         let accessibilityTokens = tokenValues.isEmpty ? nil : CheckedSum.integers(tokenValues)
         VStack(alignment: .leading, spacing: Self.outerSpacing) {
             if model.points.isEmpty {
@@ -125,11 +127,46 @@ struct CostHistoryChartMenuView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityLabel(L("No data available"))
             } else {
-                // Keep hoverable content below AppKit's native top auto-scroll gutter.
-                Color.clear
+                // The summary keeps controls below the native top auto-scroll gutter.
+                VStack(alignment: .leading, spacing: 4) {
+                    if self.totalCostUSD != nil || self.incompleteCount > 0 {
+                        Text(self.totalCostText).font(.usageTotal).lineLimit(2).minimumScaleFactor(0.8)
+                    }
+                    if let accessibilityTokens {
+                        Label(
+                            L("%@ tokens", UsageFormatter.tokenCountString(accessibilityTokens)),
+                            systemImage: "square.stack.3d.up")
+                            .font(.headline).monospacedDigit().foregroundStyle(.secondary)
+                    } else {
+                        Text(activeMetric.title).font(.headline)
+                    }
+                }
+                .frame(minHeight: Self.metricPickerHeight)
+                .allowsHitTesting(false)
+
+                if availableMetrics.count > 1 || showsHistoryRefreshing {
+                    HStack {
+                        if showsHistoryRefreshing {
+                            Text(L("Refreshing"))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        if availableMetrics.count > 1 {
+                            Picker(L("Display mode"), selection: self.$metric) {
+                                ForEach(availableMetrics, id: \.self) { metric in
+                                    Text(metric.title).tag(metric)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .controlSize(.small)
+                            .labelsHidden()
+                            .frame(width: Self.metricPickerWidth, height: Self.metricPickerHeight, alignment: .trailing)
+                            .accessibilityLabel(L("Display mode"))
+                        }
+                    }
                     .frame(height: Self.metricPickerHeight)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                }
 
                 Chart {
                     ForEach(model.points) { point in
@@ -139,7 +176,9 @@ struct CostHistoryChartMenuView: View {
                                 x: .value(L("Day"), point.date, unit: .day),
                                 y: .value(activeMetric.title, point.value),
                                 width: .ratio(ChartBarHoverSelection.barWidthRatio))
-                                .foregroundStyle(model.barColor)
+                                .foregroundStyle(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
+                                .cornerRadius(3)
+                                .opacity(selected?.entry.date == point.entry.date ? 1 : 0.62)
                         }
                         if point.incompleteRequestCount > 0 {
                             PointMark(
@@ -152,15 +191,6 @@ struct CostHistoryChartMenuView: View {
                                 .accessibilityValue(hasValue ? self
                                     .yAxisString(point.value, metric: activeMetric) : "—")
                         }
-                    }
-                    if let peak = model.peak {
-                        let capStart = max(peak.value - model.maxValue * 0.05, 0)
-                        BarMark(
-                            x: .value(L("Day"), peak.date, unit: .day),
-                            yStart: .value(L("Cap start"), capStart),
-                            yEnd: .value(L("Cap end"), peak.value),
-                            width: .ratio(ChartBarHoverSelection.barWidthRatio))
-                            .foregroundStyle(Color(nsColor: .systemYellow))
                     }
                 }
                 .chartYAxis {
@@ -192,6 +222,7 @@ struct CostHistoryChartMenuView: View {
                         }
                     }
                 }
+                .chartXScale(range: .plotDimension(padding: ChartAxisLabelLayout.dateLabelEdgePadding))
                 .chartLegend(.hidden)
                 .frame(height: Self.chartHeight)
                 .accessibilityLabel(activeMetric == .tokens ? L("Token activity") : L("Cost history chart"))
@@ -209,35 +240,10 @@ struct CostHistoryChartMenuView: View {
                         clearsSelectionOnExit: false)
                 }
 
-                if availableMetrics.count > 1 || showsHistoryRefreshing {
-                    HStack {
-                        if showsHistoryRefreshing {
-                            Text(L("Refreshing"))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 0)
-                        if availableMetrics.count > 1 {
-                            Picker(L("Display mode"), selection: self.$metric) {
-                                ForEach(availableMetrics, id: \.self) { metric in
-                                    Text(metric.title).tag(metric)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            .controlSize(.small)
-                            .labelsHidden()
-                            .frame(width: Self.metricPickerWidth, height: Self.metricPickerHeight, alignment: .trailing)
-                            .accessibilityLabel(L("Display mode"))
-                        }
-                    }
-                    .frame(height: Self.metricPickerHeight)
-                }
-
                 let detail = self.detailContent(point: selected, barColor: model.barColor)
                 VStack(alignment: .leading, spacing: Self.detailSpacing) {
                     Text(detail.primary)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.system(.caption, design: .rounded, weight: .semibold).monospacedDigit())
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(height: Self.detailPrimaryLineHeight, alignment: .leading)
@@ -299,12 +305,9 @@ struct CostHistoryChartMenuView: View {
 
             if self.totalCostUSD != nil || self.incompleteCount > 0 {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(self.totalCostText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                        .frame(height: Self.detailPrimaryLineHeight, alignment: .leading)
+                    if model.points.isEmpty {
+                        Text(self.totalCostText).font(.menuValue)
+                    }
                     if let disclaimer = UsageFormatter.incompleteUsageNote(self.incompleteCount)
                         ?? (self.historyCoverageIsEstablished
                             ? Self
@@ -434,7 +437,6 @@ struct CostHistoryChartMenuView: View {
         let dateKeys: [(key: String, date: Date)]
         let axisDates: [Date]
         let barColor: Color
-        let peak: Point?
         let maxValue: Double
         let detailViewportRowCount: Int
         let hasDetailOverflow: Bool
@@ -449,7 +451,7 @@ struct CostHistoryChartMenuView: View {
     private static let expandedDetailRowHeight: CGFloat = 44
     private static let detailSpacing: CGFloat = 6
     private static let detailHintHeight: CGFloat = 13
-    private static let chartHeight: CGFloat = 130
+    private static let chartHeight: CGFloat = 106
     private static let metricPickerHeight: CGFloat = 22
     private static let metricPickerWidth: CGFloat = 132
     private static let outerSpacing: CGFloat = 10
@@ -602,7 +604,6 @@ struct CostHistoryChartMenuView: View {
         let presentation = ProviderDescriptorRegistry.descriptor(for: provider).tokenCost.presentation
         var points: [Point] = []
         points.reserveCapacity(daily.count)
-        var peakKey: String?
         var maxValue: Double = 0
         var maxRows = 0
         var hasModeDetails = false
@@ -623,7 +624,6 @@ struct CostHistoryChartMenuView: View {
             guard let value = metric == .tokens ? tokens : cost else { continue }
             points.append(Point(entry: entry, date: date, value: value, incompleteRequestCount: incomplete))
             if value > maxValue {
-                peakKey = entry.date
                 maxValue = value
             }
         }
@@ -639,7 +639,6 @@ struct CostHistoryChartMenuView: View {
             dateKeys: points.map { ($0.entry.date, $0.date) },
             axisDates: axisDates,
             barColor: Self.barColor(for: provider),
-            peak: peakKey.flatMap { key in points.last { $0.entry.date == key } },
             maxValue: maxValue,
             detailViewportRowCount: self.detailViewportRowCount(itemCount: maxRows),
             hasDetailOverflow: self.detailRowsNeedScrolling(itemCount: maxRows),

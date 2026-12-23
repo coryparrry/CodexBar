@@ -124,6 +124,39 @@ struct AdaptiveRefreshTimerTests {
     }
 
     @Test
+    func `active refresh counts fetch time and skips missed ticks without changing idle waits`() {
+        let now = Date()
+        let active = UsageStore.adaptiveRefreshDecision(
+            now: now,
+            lastMenuOpenAt: now,
+            lastCodingActivityAt: now,
+            lowPowerModeEnabled: false,
+            thermalState: .nominal)
+        let start = ContinuousClock.now
+        func wait(after seconds: Int, interval: Duration = .seconds(60)) -> Duration {
+            UsageStore.adaptiveSleep(
+                decision: active,
+                interval: interval,
+                previousStart: start,
+                now: start + .seconds(seconds))
+        }
+        #expect(wait(after: 10) == .seconds(50))
+        #expect(wait(after: 65) == .seconds(55))
+        #expect(wait(after: 10, interval: .seconds(1800)) == .seconds(1800))
+
+        let idle = UsageStore.adaptiveRefreshDecision(
+            now: now,
+            lastMenuOpenAt: nil,
+            lowPowerModeEnabled: false,
+            thermalState: .nominal)
+        #expect(UsageStore.adaptiveSleep(
+            decision: idle,
+            interval: idle.delay,
+            previousStart: start,
+            now: start + .seconds(10)) == .seconds(1800))
+    }
+
+    @Test
     func `plain adaptive ignores coding activity`() async throws {
         let settings = Self.makeSettingsStore(
             suite: "AdaptiveRefreshTimerTests-plain-adaptive-activity",

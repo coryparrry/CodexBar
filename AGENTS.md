@@ -20,7 +20,8 @@
 - Add/extend XCTest cases under `Tests/CodexBarTests/*Tests.swift` (`FeatureNameTests` with `test_caseDescription` methods).
 - Swift Testing: prefer backticked sentence names; no camelCase.
 - Model names in tests/code: released models or clearly fictitious names only; never expose unreleased names.
-- Iterate with focused runs (`make test-fast FILTER='SuiteName'` or `swift test --filter ...`) covering the touched suites. For a local full run use `./Scripts/test.sh --direct-workers 8` (parallel isolated groups, ~10 min) instead of serial `make test` (~45 min). The full suite is not a handoff gate: run it in the background or leave it to PR CI; never block on it in the foreground.
+- For repeated macOS edits use `make test-edit FILES='SuiteTests HelperFile'` with files from `Tests/CodexBarTests`. It rebuilds a focused test module in a separate cache. Use the normal test commands for broader coverage or complex shared fixtures.
+- Iterate with focused runs (`make test-fast FILTER='SuiteName'` or `swift test --filter ...`) covering the touched suites. For a local full run use `make test` (up to eight isolated workers locally on macOS). Use `make test-serial` to diagnose concurrency issues. The full suite is not a handoff gate: run it in the background or leave it to PR CI; never block on it in the foreground.
 - While iterating, format/lint only touched files; run `make check` once before commit/handoff and fix reported issues.
 - Prefer CLI/focused tests over app-bundle live tests when behavior can be verified without relaunching CodexBar.
 - Never run tests/checks or ad-hoc validation that can display macOS Keychain prompts. Live provider probes, browser-cookie imports, `codexbar usage` against real accounts, and real SecItem reads must be explicitly requested; otherwise use parser tests, stubs, test stores, or `KeychainNoUIQuery`.

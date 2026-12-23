@@ -196,7 +196,7 @@ struct SessionUsageBrowser: View {
             LazyVStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(self.identity(session).name)
-                        .font(.title2.weight(.semibold))
+                        .font(.usageHeading)
                         .textSelection(.enabled)
                     if !self.hidePersonalInfo {
                         Text(session.sessionID)
@@ -399,7 +399,7 @@ struct SessionUsageBrowser: View {
     private func metric(_ title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.monospacedDigit()).textSelection(.enabled)
+            Text(value).font(.usageTotal).textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

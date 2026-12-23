@@ -9,14 +9,10 @@ final class CodexAccountSwitcherView: NSView {
     private let onSelect: (CodexVisibleAccount) -> Void
     private var selectedAccountID: String
     private var pressedAccountID: String?
-    private var buttons: [NSButton] = []
+    private var buttons: [PaddedToggleButton] = []
     private let preferredSize: NSSize
     private let rowSpacing: CGFloat = 4
     private let rowHeight: CGFloat = 26
-    private let selectedBackground = NSColor.controlAccentColor.cgColor
-    private let unselectedBackground = NSColor.clear.cgColor
-    private let selectedTextColor = NSColor.white
-    private let unselectedTextColor = NSColor.secondaryLabelColor
     private let buttonFont = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
     private let buttonHorizontalPadding: CGFloat = 14
     private let buttonSideInset: CGFloat = 6
@@ -103,7 +99,6 @@ final class CodexAccountSwitcherView: NSView {
                 button.cell?.lineBreakMode = .byTruncatingTail
                 button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
                 button.wantsLayer = true
-                button.layer?.cornerRadius = 6
                 row.addArrangedSubview(button)
                 self.buttons.append(button)
             }
@@ -229,9 +224,7 @@ final class CodexAccountSwitcherView: NSView {
     private func updateButtonStyles() {
         for button in self.buttons {
             let selected = button.identifier?.rawValue == self.selectedAccountID
-            button.state = selected ? .on : .off
-            button.layer?.backgroundColor = selected ? self.selectedBackground : self.unselectedBackground
-            button.contentTintColor = selected ? self.selectedTextColor : self.unselectedTextColor
+            button.showAccountSelection(selected)
         }
     }
 

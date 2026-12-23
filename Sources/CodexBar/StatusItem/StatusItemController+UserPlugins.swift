@@ -5,7 +5,7 @@ import SwiftUI
 
 extension StatusItemController {
     var shouldMergeIcons: Bool {
-        self.settings.mergeIcons && (
+        self.usesCodexFocus || self.settings.mergeIcons && (
             self.store.enabledProvidersForDisplay().count > 1 ||
                 !self.topLevelUserProviderPlugins().isEmpty)
     }
@@ -21,6 +21,8 @@ extension StatusItemController {
     }
 
     func switcherProviderIDs(enabledFirstPartyProviders: [UsageProvider]) -> [ProviderInstanceID] {
+        // Provider-specific by design: Focus limits the switcher to the Codex card.
+        if self.usesCodexFocus { return [.codex] }
         let providers = enabledFirstPartyProviders.map(\.instanceID) + self.topLevelUserProviderPlugins()
             .map(\.manifest.id)
         return self.settings.providersSortedByWeeklyReset
@@ -116,7 +118,7 @@ extension StatusItemController {
                 isRefreshing: self.store.refreshingProviders.contains(plugin.manifest.id),
                 showUsed: self.settings.usageBarsShowUsed,
                 paceVisible: self.settings.paceVisible,
-                resetStyle: self.settings.resetTimeDisplayStyle,
+                resetStyle: self.settings.menuResetTimeDisplayStyle,
                 width: width,
                 onRefresh: { [weak self] in
                     self?.startManualRefresh(
@@ -128,7 +130,7 @@ extension StatusItemController {
             width: width,
             heightCacheScope: plugin.manifest.id.rawValue,
             heightCacheFingerprint: UserPluginMenuCardView.fingerprint(
-                snapshot: snapshot, error: error, resetStyle: self.settings.resetTimeDisplayStyle),
+                snapshot: snapshot, error: error, resetStyle: self.settings.menuResetTimeDisplayStyle),
             containsInteractiveControls: true,
             onClick: onClick)
     }

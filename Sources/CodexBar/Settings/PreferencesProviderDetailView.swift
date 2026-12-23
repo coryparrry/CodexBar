@@ -273,10 +273,10 @@ struct ProviderDetailHeaderRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(self.store.metadata(for: self.provider).displayName)
-                    .font(.title3.weight(.semibold))
+                    .font(.usageHeading)
 
                 Text(self.detailSubtitle)
-                    .font(.footnote)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
 
@@ -364,7 +364,9 @@ struct ProviderDetailInfoRows: View {
             provider: self.provider,
             planText: self.model.planText)
         {
-            ProviderDetailInfoRow(label: planRow.label, value: planRow.value)
+            LabeledContent(planRow.label) {
+                Text(planRow.value).usageBadge().textSelection(.enabled)
+            }
         }
     }
 
@@ -453,12 +455,11 @@ struct ProviderMetricsInlineView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         } else {
-            ForEach(self.model.metrics, id: \.id) { metric in
-                ProviderMetricInlineRow(
-                    metric: metric,
-                    title: L(UsageMenuCardView.popupMetricTitle(provider: self.provider, metric: metric)),
-                    progressColor: self.model.progressColor)
-            }
+            ProviderQuotaSummary(
+                provider: self.provider,
+                metrics: self.model.metrics,
+                tint: self.model.progressColor,
+                hasCustomAccent: ProviderAccentPalette.override(for: self.provider) != nil)
 
             if !self.model.usageNotes.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -535,10 +536,77 @@ struct ProviderTokenUsageInlineView: View {
     }
 }
 
+struct ProviderQuotaSummary: View {
+    typealias Metric = UsageMenuCardView.Model.Metric
+
+    let provider: UsageProvider
+    let metrics: [Metric]
+    let tint: Color
+    let hasCustomAccent: Bool
+
+    /// Keep the full scale whenever a marker carries information a dial cannot show.
+    var supportsDial: Bool {
+        guard (1...2).contains(self.metrics.count), !self.hasCustomAccent else {
+            return false
+        }
+        return self.metrics.allSatisfy {
+            $0.statusText == nil && (0...100).contains($0.percent) && !$0.isSyntheticCreditLane &&
+                $0.pacePercent == nil && $0.warningMarkerPercents.isEmpty && $0.workdayMarkerPercents.isEmpty
+        }
+    }
+
+    var body: some View {
+        if self.supportsDial {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    UsageDial(rings: self.metrics.indices.map {
+                        .init(percent: self.metrics[$0].percent, color: self.color(at: $0))
+                    }) {
+                        if let icon = ProviderBrandIcon.image(for: self.provider) {
+                            Image(nsImage: icon)
+                        } else {
+                            Image(systemName: "chart.bar")
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(self.metrics.indices, id: \.self) { index in
+                            self.row(self.metrics[index], ringIndex: index)
+                        }
+                    }
+                    .frame(minWidth: 220)
+                }
+                VStack(alignment: .leading, spacing: 10) { self.bars }
+            }
+        } else {
+            self.bars
+        }
+    }
+
+    private func color(at index: Int) -> Color {
+        index == 0 ? .teal : .indigo
+    }
+
+    private var bars: some View {
+        ForEach(self.metrics) { self.row($0, ringIndex: nil) }
+    }
+
+    private func row(_ metric: Metric, ringIndex: Int?) -> some View {
+        ProviderMetricInlineRow(
+            metric: metric,
+            title: L(UsageMenuCardView.popupMetricTitle(provider: self.provider, metric: metric)),
+            progressColor: self.tint,
+            dialColor: ringIndex.map(self.color),
+            innerRing: ringIndex == 1)
+    }
+}
+
 private struct ProviderMetricInlineRow: View {
     let metric: UsageMenuCardView.Model.Metric
     let title: String
     let progressColor: Color
+    let dialColor: Color?
+    let innerRing: Bool
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -554,31 +622,34 @@ private struct ProviderMetricInlineRow: View {
                 }
             } else {
                 let presentation = self.metric.linePresentation(title: self.title)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(presentation.titleText)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .layoutPriority(1)
-                    Spacer(minLength: 8)
-                    if let resetText = presentation.resetText {
-                        Text(resetText)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if let dialColor {
+                        Image(systemName: self.differentiate && self.innerRing ? "square.fill" : "circle.fill")
+                            .font(.system(size: 8)).foregroundStyle(dialColor).accessibilityHidden(true)
                     }
+                    Text(self.title).font(.headline)
+                    Spacer(minLength: 4)
+                    Text(self.metric.percentLabel)
+                        .font(.system(.headline, design: .rounded)).monospacedDigit()
+                        .layoutPriority(1)
                 }
-
-                UsageProgressBar(
-                    percent: self.metric.percent,
-                    tint: self.progressColor,
-                    accessibilityLabel: self.metric.percentStyle.accessibilityLabel,
-                    pacePercent: self.metric.pacePercent,
-                    paceOnTop: self.metric.paceOnTop,
-                    warningMarkerPercents: self.metric.warningMarkerPercents,
-                    workdayMarkerPercents: self.metric.workdayMarkerPercents,
-                    workdayTickAppearance: self.metric.workdayTickAppearance)
-                    .frame(maxWidth: .infinity)
-
+                if let resetText = presentation.resetText {
+                    Label(resetText, systemImage: "clock")
+                        .font(.subheadline).monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                if self.dialColor == nil {
+                    UsageProgressBar(
+                        percent: self.metric.percent,
+                        tint: self.progressColor,
+                        accessibilityLabel: self.metric.percentStyle.accessibilityLabel,
+                        pacePercent: self.metric.pacePercent,
+                        paceOnTop: self.metric.paceOnTop,
+                        warningMarkerPercents: self.metric.warningMarkerPercents,
+                        workdayMarkerPercents: self.metric.workdayMarkerPercents,
+                        workdayTickAppearance: self.metric.workdayTickAppearance)
+                        .frame(maxWidth: .infinity)
+                }
                 if let metaText = presentation.metaText {
                     Text(metaText)
                         .font(.footnote)

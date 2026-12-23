@@ -12,6 +12,15 @@ read_when:
 - **Decision owner:** Maintainer
 - **Runtime impact:** Bounded fresh-install default of 2–30-minute provider-batch cadence; an explicitly allowed local activity scan runs every 30 seconds when unconstrained
 
+## One-minute active refresh
+
+`AdaptiveRefreshPolicyCore` selects 60 seconds while agent-aware activity is under five minutes old.
+`UsageStore` and `UsageStore+AdaptiveRefresh` count elapsed fetch time and skip missed ticks. The menu-only
+schedule, activity consent, scan interval and power constraints stay unchanged. More frequent requests may
+increase energy use and provider traffic. Verify the five-minute boundary, timer overruns and power overrides
+with the adaptive policy, timer, rollout and replay suites. The historical replay figures below use the old
+five-minute cap. The replay CLI now reports active decisions above one minute.
+
 ## Decision
 
 CodexBar uses plain `Adaptive` for a missing refresh preference only when no prior-launch marker or existing config exists.
@@ -19,7 +28,7 @@ The resolved value is persisted immediately, so later launches preserve that cho
 stored cadence, and unrecognized stored values, resolve to the legacy 5-minute fallback. Every valid stored choice,
 including Manual and each fixed interval, remains unchanged. Both adaptive modes adjust the existing provider-batch
 timer between 2 and 30 minutes. Only the separately selected `Adaptive (agent-aware)` mode may use recent local Codex
-or Claude transcript activity to cap otherwise slower unconstrained decisions at 5 minutes.
+or Claude transcript activity to cap otherwise slower unconstrained decisions at 1 minute.
 
 The rollout boundary uses an existing config or launch markers that predate this change (`providerDetectionCompleted`
 and the app-group migration version), captured before startup migrations can create them. This covers installations from
@@ -139,15 +148,15 @@ Policy table, evaluated after startup and after every completed or skipped timer
 | Condition, first match wins | Next delay | Reason |
 |---|---:|---|
 | Low Power Mode or serious/critical thermal state | 30 minutes | `constrained` |
+| Local coding activity observed less than 5 minutes ago | 1 minute | `codingActivity` |
 | Menu opened at or after 5 minutes ago, including a future clock-adjusted timestamp | 2 minutes | `recentInteraction` |
 | Menu opened more than 5 minutes and at most 1 hour ago | 5 minutes | `warm` |
-| Local coding activity observed less than 5 minutes ago and the menu-only result would be slower | 5 minutes | `codingActivity` |
 | Menu opened more than 1 hour and less than 4 hours ago | 15 minutes | `idle` |
 | No menu open recorded, or last open at least 4 hours ago | 30 minutes | `longIdle` |
 
 Bounds are part of the contract:
 
-- minimum automatic interval: 2 minutes;
+- minimum automatic interval: 1 minute for active coding, 2 minutes for menu-only decisions;
 - maximum automatic interval: 30 minutes;
 - one timer task at a time;
 - one global provider-batch refresh at a time;
@@ -188,7 +197,7 @@ Adaptive stores no persistent interaction history.
 - After the agent-aware mode is selected and explicit consent is granted, reuse the existing local scanner every 30 seconds.
   Enumerate today's and yesterday's Codex `rollout-*.jsonl` modification times even without a recognized live process.
   This cadence signal reads no rollout contents and uses the same bounded enumeration as Agent Sessions. A sync or
-  restore can also update those times and select the five-minute activity cadence; the signal does not establish
+  restore can also update those times and select the one-minute activity cadence; the signal does not establish
   process or session identity. Inspect running processes through native APIs on macOS (`ps` elsewhere), resolve
   working directories when needed, and keep Claude transcript inspection process-gated. Codex first-line metadata
   and identity enrichment remain in the session path, with its existing process/signature checks or explicit Agent
@@ -258,7 +267,7 @@ or menu prewarming as part of these steps.
 - future or clock-adjusted menu timestamps are treated as recent and never produce a negative delay;
 - recent coding activity caps only otherwise slower decisions and never overrides a constrained 30-minute decision;
 - the coding-activity threshold is exclusive at exactly 5 minutes;
-- every decision stays within the 2-to-30-minute bounds.
+- every decision stays within the 1-to-30-minute bounds.
 
 ### Timer integration
 
@@ -268,7 +277,7 @@ or menu prewarming as part of these steps.
 - overlapping timer ticks do not overlap `UsageStore.refresh()`;
 - launch with no menu history begins at 30 minutes;
 - menu-open signal changes the next decision but does not itself start a batch.
-- a newer coding-activity observation advances a 30-minute sleep to the 5-minute cap without starting a batch;
+- a newer coding-activity observation advances a 30-minute sleep to the one-minute cap without starting a batch;
 - repeated, older, or later observations never postpone an earlier scheduled refresh;
 - fixed, manual, and plain Adaptive modes ignore coding-activity observations.
 
@@ -297,7 +306,7 @@ Use stubs and test stores. Do not run live providers, browser-cookie imports, or
 
 ## Acceptance and rollback
 
-The 2026-07-12 extension requires evidence from separate seams rather than treating one replay as end-to-end proof:
+The original 2026-07-12 extension used the following acceptance criteria. The one-minute policy above supersedes its active delay target.
 
 - deterministic decision-point replay must show fewer scheduled batches than fixed 5 minutes, no unconstrained active
   decision above 5 minutes, and unchanged 30-minute constrained decisions;

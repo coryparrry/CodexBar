@@ -100,21 +100,22 @@ source "$ROOT/Scripts/sparkle_signing_paths.sh"
 # SwiftBuild can record the deployment target as the SDK, enabling legacy native UI.
 CODEXBAR_MACOS_SDK_PATH=$(xcrun --sdk macosx --show-sdk-path)
 SDK_VERSION=$(xcrun --sdk macosx --show-sdk-version)
-BUILD_ARGS=(--sdk "$CODEXBAR_MACOS_SDK_PATH"
+PACKAGE_SWIFTPM_SCRATCH=$(codexbar_package_scratch_path "$ROOT")
+BUILD_ARGS=(--scratch-path "$PACKAGE_SWIFTPM_SCRATCH" --sdk "$CODEXBAR_MACOS_SDK_PATH"
   -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$SDK_VERSION")
 
 # Clean build only when explicitly requested (slower).
 if [[ "${CODEXBAR_FORCE_CLEAN:-0}" == "1" ]]; then
-  if [[ -d "$ROOT/.build" ]]; then
+  if [[ -d "$PACKAGE_SWIFTPM_SCRATCH" ]]; then
     if command -v trash >/dev/null 2>&1; then
-      if ! trash "$ROOT/.build"; then
-        echo "WARN: trash .build failed; continuing with swift package clean." >&2
+      if ! trash "$PACKAGE_SWIFTPM_SCRATCH"; then
+        echo "WARN: trash SwiftPM scratch directory failed; continuing with swift package clean." >&2
       fi
     else
-      rm -rf "$ROOT/.build" || echo "WARN: rm -rf .build failed; continuing with swift package clean." >&2
+      rm -rf "$PACKAGE_SWIFTPM_SCRATCH" || echo "WARN: removing SwiftPM scratch directory failed; continuing with swift package clean." >&2
     fi
   fi
-  swift package clean >/dev/null 2>&1 || true
+  swift package --scratch-path "$PACKAGE_SWIFTPM_SCRATCH" clean >/dev/null 2>&1 || true
 fi
 
 # Build for host architecture by default; allow overriding via ARCHES (e.g., "arm64 x86_64" for universal).
@@ -129,7 +130,7 @@ if [[ ${#ARCH_LIST[@]} -eq 0 ]]; then
 fi
 
 patch_keyboard_shortcuts() {
-  local util_path="$ROOT/.build/checkouts/KeyboardShortcuts/Sources/KeyboardShortcuts/Utilities.swift"
+  local util_path="$KEYBOARD_SHORTCUTS_UTIL"
   if [[ ! -f "$util_path" ]]; then
     return 0
   fi
@@ -192,9 +193,9 @@ path.write_text(text)
 PY
 }
 
-KEYBOARD_SHORTCUTS_UTIL="$ROOT/.build/checkouts/KeyboardShortcuts/Sources/KeyboardShortcuts/Utilities.swift"
+KEYBOARD_SHORTCUTS_UTIL="$PACKAGE_SWIFTPM_SCRATCH/checkouts/KeyboardShortcuts/Sources/KeyboardShortcuts/Utilities.swift"
 if [[ ! -f "$KEYBOARD_SHORTCUTS_UTIL" ]]; then
-  swift build "${BUILD_ARGS[@]}" -c "$CONF" --arch "${ARCH_LIST[0]}"
+  swift package --scratch-path "$PACKAGE_SWIFTPM_SCRATCH" resolve
 fi
 patch_keyboard_shortcuts
 
@@ -504,6 +505,10 @@ build_widget_extension() {
   local build_log="$derived_dir/xcodebuild.log"
   local timeout_seconds="${CODEXBAR_WIDGET_EXTENSION_TIMEOUT_SECONDS:-900}"
   local archs="${ARCH_LIST[*]}"
+  local actions=(build)
+  if [[ "${CODEXBAR_FORCE_CLEAN:-0}" == "1" ]]; then
+    actions=(clean build)
+  fi
 
   mkdir -p "$derived_dir"
   echo "Building CodexBarWidget Xcode extension (${xcode_conf}, ${archs})." >&2
@@ -524,7 +529,7 @@ build_widget_extension() {
     CODE_SIGNING_ALLOWED=NO \
     ARCHS="$archs" \
     ONLY_ACTIVE_ARCH=NO \
-    build >"$build_log" 2>&1 &
+    "${actions[@]}" >"$build_log" 2>&1 &
 
   local xcodebuild_pid=$!
   local elapsed=0

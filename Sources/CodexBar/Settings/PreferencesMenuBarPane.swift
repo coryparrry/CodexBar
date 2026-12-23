@@ -36,6 +36,12 @@ struct MenuBarPane: View {
 
         Form {
             Section {
+                Toggle(L("codex_focus_title"), isOn: self.$settings.codexFocusMenu)
+            } footer: {
+                Text(L("codex_focus_detail"))
+            }
+
+            Section {
                 SettingsMenuPicker(selection: self.$settings.menuBarIconStyle, optionTitle: \.label) {
                     Text(L("menu_bar_style_title"))
                 }

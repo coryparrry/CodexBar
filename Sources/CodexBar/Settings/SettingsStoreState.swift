@@ -34,6 +34,7 @@ struct SettingsDefaultsState {
     var workdayTickAppearanceRaw: String
     var usageBarsShowUsed: Bool
     var resetTimesShowAbsolute: Bool
+    var resetTimesShowBoth: Bool
     var providerChangelogLinksEnabled: Bool
     var highlightMenuCardsOnHover: Bool
     var menuBarShowsBrandIconWithPercent: Bool
@@ -90,6 +91,7 @@ struct SettingsDefaultsState {
     var backgroundWorkLowPowerModePreference: LowPowerModePreference
     var providerStorageFootprintsEnabled: Bool
     var jetbrainsIDEBasePath: String
+    var codexFocusMenu: Bool
     var mergeIcons: Bool
     var mergedOverviewLayoutRaw: String
     var mergedOverviewAllAccounts: Bool

@@ -155,8 +155,19 @@ public enum CostUsageScanExecutor {
         try await self.run(on: self.queue, work)
     }
 
+    /// Startup needs a visible result even while a build saturates the Mac. Keep FIFO ordering
+    /// with scans, and promote only this read, never the whole corpus scan queue.
+    static func runCacheRead<T: Sendable>(
+        forStartup: Bool,
+        _ work: @escaping @Sendable (_ checkCancellation: @escaping @Sendable () throws -> Void) throws -> T)
+        async throws -> T
+    {
+        try await self.run(on: self.queue, forStartup: forStartup, work)
+    }
+
     static func run<T: Sendable>(
         on queue: DispatchQueue,
+        forStartup: Bool = false,
         _ work: @escaping @Sendable (_ checkCancellation: @escaping @Sendable () throws -> Void) throws -> T)
         async throws -> T
     {
@@ -170,7 +181,10 @@ public enum CostUsageScanExecutor {
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 guard state.install(continuation) else { return }
-                queue.async {
+                queue.async(
+                    qos: forStartup ? .userInitiated : .unspecified,
+                    flags: forStartup ? .enforceQoS : [])
+                {
                     guard state.begin() else { return }
                     state.complete(with: Result {
                         #if DEBUG

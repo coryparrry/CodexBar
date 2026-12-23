@@ -9,11 +9,13 @@ struct QuotaBurndownChartMenuView: View {
         let title: String
         let model: QuotaBurndownModel
         let lastKnownUsageMessage: String
+        let stale: Bool
     }
 
     private let series: [Series]
+    private let focus: Bool
+    private let customAccent: Color?
     private let width: CGFloat
-    private let color: Color
 
     @State private var tab: PlanUsageChartTab
 
@@ -23,8 +25,10 @@ struct QuotaBurndownChartMenuView: View {
         snapshot: UsageSnapshot? = nil,
         width: CGFloat,
         referenceDate: Date = Date(),
-        tab: PlanUsageChartTab = .init())
+        tab: PlanUsageChartTab = .init(),
+        focus: Bool = false)
     {
+        self.focus = focus
         self._tab = State(initialValue: tab)
         // Provider-specific by design: Antigravity reports same-reset corrections as large as 2.27 percentage points.
         let usageDecreaseTolerance: Double = provider == .antigravity ? 2.5 : 0
@@ -62,11 +66,13 @@ struct QuotaBurndownChartMenuView: View {
                 model: model,
                 lastKnownUsageMessage: LastKnownUsagePresentation.message(
                     capturedAt: latest.capturedAt,
-                    now: referenceDate))
+                    now: referenceDate),
+                stale: referenceDate.timeIntervalSince(latest.capturedAt) > 900)
         }
         self.width = width
-        let accent = ProviderAccentPalette.color(for: provider)
-        self.color = Color(red: accent.red, green: accent.green, blue: accent.blue)
+        self.customAccent = ProviderAccentPalette.override(for: provider).map {
+            Color(red: $0.red, green: $0.green, blue: $0.blue)
+        }
     }
 
     var body: some View {
@@ -90,58 +96,17 @@ struct QuotaBurndownChartMenuView: View {
             }
 
             if let selected {
-                Chart {
-                    ForEach(selected.model.ideal, id: \.date) { point in
-                        LineMark(
-                            x: .value("Time", point.date),
-                            y: .value(L("Usage remaining"), point.remainingPercent),
-                            series: .value("Series", "Ideal"))
-                            .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    }
-                    ForEach(selected.model.samples, id: \.date) { point in
-                        LineMark(
-                            x: .value("Time", point.date),
-                            y: .value(L("Usage remaining"), point.remainingPercent),
-                            series: .value("Series", "Observed"))
-                            .foregroundStyle(self.color)
-                            .lineStyle(StrokeStyle(lineWidth: 2))
-                    }
-                    if let current = selected.model.samples.last {
-                        PointMark(
-                            x: .value("Time", current.date),
-                            y: .value(L("Usage remaining"), current.remainingPercent))
-                            .foregroundStyle(self.color)
-                            .symbolSize(35)
+                if !self.focus, let remaining = selected.model.samples.last?.remainingPercent {
+                    HStack {
+                        Text(UsageFormatter.percentString(remaining)).font(.usageTotal)
+                        Text(L("Usage remaining")).foregroundStyle(.secondary)
                     }
                 }
-                .chartXScale(domain: selected.model.start...selected.model.reset)
-                .chartYScale(domain: 0...100)
-                .chartYAxis {
-                    AxisMarks(values: [0, 50, 100])
+                self.focusChart(selected)
+                if !self.focus || selected.stale {
+                    Text(selected.lastKnownUsageMessage).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .chartXAxis(.hidden)
-                .chartLegend(.hidden)
-                .frame(height: 130)
-                .accessibilityLabel(L("Usage remaining"))
-
-                HStack {
-                    self.axisLabel(for: selected.model.start, model: selected.model, alignment: .leading)
-                    Spacer()
-                    self.axisLabel(for: selected.model.reset, model: selected.model, alignment: .trailing)
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-                if let remaining = selected.model.samples.last?.remainingPercent {
-                    Text("\(remaining.formatted(.number.precision(.fractionLength(0))))% \(L("Usage remaining"))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Text(selected.lastKnownUsageMessage)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(L("No data"))
                     .font(.footnote)
@@ -150,29 +115,92 @@ struct QuotaBurndownChartMenuView: View {
                     .frame(height: 146)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, self.focus ? 0 : 16)
+        .padding(.vertical, self.focus ? 0 : 10)
         .frame(minWidth: self.width, maxWidth: .infinity, alignment: .topLeading)
         .codexBarLocalized()
     }
 
-    var hasSeries: Bool {
-        !self.series.isEmpty
+    private func focusChart(_ series: Series) -> some View {
+        let model = series.model
+        let colors: [Color] = self.customAccent.map { [$0.opacity(0.65), $0] } ?? [.indigo, .cyan, .mint]
+        let tint = self.customAccent ?? Color.cyan
+        let accent = LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Text(L("Plan Usage")).font(.subheadline.bold())
+                if self.series.count == 1 {
+                    Text(series.title).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Rectangle().frame(width: 6, height: 1)
+                Rectangle().frame(width: 6, height: 1)
+                Text(L("display_mode_pace"))
+            }
+            .font(.caption)
+            Chart {
+                ForEach(model.ideal, id: \.date) { point in
+                    LineMark(
+                        x: .value("Time", point.date),
+                        y: .value(L("Usage remaining"), point.remainingPercent),
+                        series: .value("Series", "Ideal"))
+                        .foregroundStyle(Color.secondary)
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                }
+                ForEach(model.samples, id: \.date) { point in
+                    AreaMark(x: .value("Time", point.date), y: .value(L("Usage remaining"), point.remainingPercent))
+                        .foregroundStyle(LinearGradient(
+                            colors: [tint.opacity(0.3), tint.opacity(0.01)],
+                            startPoint: .top,
+                            endPoint: .bottom))
+                        .accessibilityHidden(true)
+                    LineMark(
+                        x: .value("Time", point.date),
+                        y: .value(L("Usage remaining"), point.remainingPercent),
+                        series: .value("Series", "Observed"))
+                        .foregroundStyle(accent)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                }
+                if let last = model.samples.last {
+                    PointMark(x: .value("Time", last.date), y: .value(L("Usage remaining"), last.remainingPercent))
+                        .foregroundStyle(tint)
+                        .symbolSize(55)
+                }
+            }
+            .chartXScale(domain: model.start...model.reset, range: .plotDimension(padding: 4))
+            .chartYScale(domain: 0...100, range: .plotDimension(padding: 5))
+            .chartYAxis {
+                AxisMarks(position: .trailing, values: [0, 50, 100]) { tick in
+                    AxisGridLine().foregroundStyle(.primary.opacity(0.09))
+                    AxisValueLabel {
+                        if let percent = tick.as(Double.self) {
+                            Text(UsageFormatter.percentString(percent)).font(.caption2)
+                        }
+                    }
+                }
+            }
+            .chartXAxis(.hidden)
+            .chartLegend(.hidden)
+            .frame(height: self.focus ? 60 : 100)
+            .accessibilityLabel(L("Usage remaining"))
+            HStack {
+                Text(self.focusDate(model.start, model: model))
+                Spacer()
+                Text(self.focusDate(model.reset, model: model))
+            }
+            .font(.caption).monospacedDigit()
+        }
+        .help(series.lastKnownUsageMessage)
     }
 
-    private func axisLabel(
-        for date: Date,
-        model: QuotaBurndownModel,
-        alignment: HorizontalAlignment) -> some View
-    {
-        VStack(alignment: alignment, spacing: 2) {
-            if model.reset.timeIntervalSince(model.start) >= 86400 {
-                Text(date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()
-                        .locale(codexBarLocalizedLocale())))
-            }
-            Text(date.formatted(.dateTime.hour().minute().locale(codexBarLocalizedLocale())))
-        }
-        .accessibilityElement(children: .combine)
+    private func focusDate(_ date: Date, model: QuotaBurndownModel) -> String {
+        let time = Date.FormatStyle.dateTime.hour().minute()
+        let style = model.reset.timeIntervalSince(model.start) >= 86400 ? time.month(.abbreviated).day() : time
+        return date.formatted(style.locale(codexBarLocalizedLocale()))
+    }
+
+    var hasSeries: Bool {
+        !self.series.isEmpty
     }
 
     #if DEBUG

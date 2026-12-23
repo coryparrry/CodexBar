@@ -60,7 +60,7 @@ package struct AdaptiveRefreshPolicyCore: Sendable {
     private static let idleDelay: Duration = .seconds(15 * 60)
     private static let longIdleDelay: Duration = .seconds(30 * 60)
     private static let constrainedDelay: Duration = .seconds(30 * 60)
-    private static let codingActivityDelayCap: Duration = .seconds(5 * 60)
+    package static let codingActivityDelayCap: Duration = .seconds(60)
 
     /// Representative cadence for consumers that need one interval but cannot access live state.
     package static let nominalIntervalForHeuristics: TimeInterval = 5 * 60

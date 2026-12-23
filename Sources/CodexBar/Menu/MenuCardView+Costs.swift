@@ -12,9 +12,9 @@ struct ProviderCostContent: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(self.section.title)
                     .font(.body)
-                    .fontWeight(.medium)
+                    .fontWeight(.semibold)
                 Spacer()
-                Text(self.section.spendLine).monospacedDigit()
+                Text(self.section.spendLine).fontDesign(.rounded).monospacedDigit().fontWeight(.semibold)
                     .font(.footnote)
                     .lineLimit(1)
             }
@@ -23,7 +23,7 @@ struct ProviderCostContent: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(self.section.title)
                         .font(.body)
-                        .fontWeight(.medium)
+                        .fontWeight(.semibold)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     if let balanceLine = self.section.balanceLine {
@@ -42,7 +42,8 @@ struct ProviderCostContent: View {
                         accessibilityLabel: self.section.progressAccessibilityLabel)
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    Text(self.section.spendLine).monospacedDigit().font(.footnote).lineLimit(1)
+                    Text(self.section.spendLine).fontDesign(.rounded).monospacedDigit().fontWeight(.semibold)
+                        .font(.footnote).lineLimit(1)
                     Spacer()
                     if let percentLine = self.section.percentLine {
                         Text(percentLine).monospacedDigit()
@@ -508,7 +509,7 @@ extension UsageMenuCardView.Model {
         guard style != .hidden else { return nil }
         guard let cost else { return nil }
 
-        /// Formats a cost value using the user's currency preference.
+        // Formats a cost value using the user's currency preference.
         func formatCost(_ value: Double, providerCurrency: String? = nil) -> String {
             UsageFormatter.convertedCostString(
                 value,

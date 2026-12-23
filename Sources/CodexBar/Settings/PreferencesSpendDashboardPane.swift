@@ -127,7 +127,7 @@ struct SpendDashboardPane: View {
             LazyVStack(alignment: .leading, spacing: 18) {
                 if let request = self.sessionNavigation.request {
                     HStack {
-                        Text(L("Sessions")).font(.title2.weight(.semibold))
+                        Text(L("Sessions")).font(.usageHeading)
                         Spacer()
                         Button(L("Usage & Spend")) { self.sessionNavigation.request = nil }
                     }
@@ -199,7 +199,7 @@ struct SpendDashboardPane: View {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("Usage & Spend"))
-                        .font(.title2.weight(.semibold))
+                        .font(.usageHeading)
                         .lineLimit(1)
                     Text(L("Local estimated cost history across supported providers."))
                         .font(.subheadline)
@@ -1312,15 +1312,11 @@ struct SpendDashboardPanel<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        self.content
-            .padding(16)
-            .background(
-                Color(nsColor: .textBackgroundColor).opacity(0.74),
-                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.42))
-            }
+        VStack(alignment: .leading, spacing: 14) {
+            Divider()
+            self.content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

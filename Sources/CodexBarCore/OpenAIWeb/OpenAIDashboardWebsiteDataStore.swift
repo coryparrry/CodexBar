@@ -27,7 +27,12 @@ public enum OpenAIDashboardWebsiteDataStore {
     public static func clearNetworkCaches() async -> Int {
         guard !TestProcessSafety.isRunning, !self.sweepInProgress else { return 0 }
         let log = CodexBarLog.logger("openai.webview")
-        guard self.sweepIsDue(lastSweep: UserDefaults.standard.object(forKey: "openAIDashboardLastCacheSweep") as? Date)
+        // A cold smoke process can still see the app's preferences despite a temporary HOME.
+        // Its one synthetic store must neither consume nor update the user's daily sweep timestamp.
+        let isSmoke = ProcessInfo.processInfo.environment["CODEXBAR_WEBKIT_SMOKE"] == "1"
+        let defaults = isSmoke ? nil : UserDefaults.standard
+        let sweepKey = "openAIDashboardLastCacheSweep"
+        guard self.sweepIsDue(lastSweep: defaults?.object(forKey: sweepKey) as? Date)
         else {
             log.info("OpenAI cache sweep skipped: completed within 24 hours")
             return 0
@@ -42,7 +47,7 @@ public enum OpenAIDashboardWebsiteDataStore {
         for identifier in identifiers {
             await OpenAIDashboardCacheMaintenance.shared.clearIfNeeded(WKWebsiteDataStore(forIdentifier: identifier))
         }
-        UserDefaults.standard.set(Date(), forKey: "openAIDashboardLastCacheSweep")
+        defaults?.set(Date(), forKey: sweepKey)
         log.info("OpenAI cache sweep completed: \(identifiers.count) named stores")
         return identifiers.count
     }

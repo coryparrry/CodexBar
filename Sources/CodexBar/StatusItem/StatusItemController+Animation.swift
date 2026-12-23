@@ -237,6 +237,9 @@ extension StatusItemController {
             self.updateMenuBarSourceDescription(for: button, providers: providers)
         }
 
+        if self.usesCodexFocus {
+            return self.applyCodexFocusTitle(to: button)
+        }
         if let rows = self.stackedMergeIconProvidersIfActive(),
            let result = self.applyStoredStackedMenuBarLayoutIfNeeded(rows: rows)
         {
@@ -529,6 +532,8 @@ extension StatusItemController {
             snapshot: snapshot,
             style: style,
             showUsed: showUsed,
+            percentWindowPreference: provider == .antigravity
+                ? MenuBarPercentWindowPreference.current(in: self.settings.menuBarLayout(for: provider)) : nil,
             secondaryOverrideWindowID: self.settings.copilotIconSecondaryWindowOverrideID(snapshot: snapshot))
     }
 
@@ -1087,6 +1092,8 @@ extension StatusItemController {
     }
 
     func primaryProviderForUnifiedIcon() -> ProviderInstanceID {
+        // Provider-specific by design: Focus pins the icon to Codex across frontmost app changes.
+        if self.usesCodexFocus { return .codex }
         let fallback = self.defaultProviderForUnifiedIcon()
         return UnifiedIconContext(
             source: self.settings.unifiedIconSource,

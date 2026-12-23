@@ -1,9 +1,23 @@
 #!/usr/bin/env bash
 
+# Packaging uses explicit SDK and architecture settings. Keep its SwiftBuild database
+# and patched dependency checkout separate from incremental development builds.
+codexbar_package_scratch_path() {
+  local root="$1"
+  if [[ -z "${CI:-}" && -z "${GITHUB_ACTIONS:-}" ]]; then
+    printf '%s\n' "$root/.build/package-swiftpm"
+  else
+    printf '%s\n' "$root/.build"
+  fi
+}
+
 codexbar_swiftpm_bin_path() {
   local conf="$1"
   shift
   local command=(swift build --show-bin-path -c "$conf")
+  if [[ -n "${PACKAGE_SWIFTPM_SCRATCH:-}" ]]; then
+    command+=(--scratch-path "$PACKAGE_SWIFTPM_SCRATCH")
+  fi
   if [[ -n "${CODEXBAR_MACOS_SDK_PATH:-}" ]]; then
     command+=(--sdk "$CODEXBAR_MACOS_SDK_PATH")
   fi

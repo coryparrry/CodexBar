@@ -18,6 +18,7 @@ protocol StatusItemMenuPersistentActionDelegate: AnyObject {
 final class StatusItemMenu: NSMenu {
     weak var persistentActionDelegate: StatusItemMenuPersistentActionDelegate?
     var menuInteractionGeneration: Int?
+    var preparedFocus: PreparedCodexFocus?
     var switcherShortcuts: () -> [String: String] = { ProviderSwitcherShortcuts.defaults }
 
     func requestPersistentRefreshAction() {

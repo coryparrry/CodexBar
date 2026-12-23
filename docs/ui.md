@@ -9,12 +9,19 @@ read_when:
 
 ## Settings
 
+The provider preview uses the Focus dial for one or two simple quotas when space permits.
+Each label says whether the value represents usage or remaining allowance. Narrow panes, custom
+accent colors, pace and warning markers, workday ticks, and more complex quota lists keep their
+horizontal bars. Compare the [wide preview](screenshots/codex-focus-settings-dark.png) and
+[narrow preview](screenshots/codex-focus-settings-narrow-light.png). Usage & Spend separates sections with dividers and shares rounded totals with Sessions.
+
 Closing Settings releases its hosted panes so hidden content stops reacting to updates. Reopening restores the window frame, selected pane, and in-session Back/Forward history; Usage & Spend keeps its shared data and reporting-period selection. The pane views are rebuilt when reopened.
 
 Settings selectors use native popup controls in official builds. Imported custom values, such as three work days, stay visible alongside the preset choices.
 
 On macOS 26 and later, Settings uses the system split-view sidebar, toolbar, search, and scroll-edge effects. The native sidebar toggle and divider can hide or restore the sidebar; its saved width is preserved. Provider sorting controls hide with the sidebar and return when it reopens. The detail scroll view and frosted toolbar backing fill the available column even in wide windows. Earlier macOS versions keep the existing sidebar, titlebar layout, and detail reading-width cap.
 
+- Command-F focuses **Search settings** and reveals the sidebar when hidden. While editing text, the editor keeps its own shortcuts.
 - Back and Forward revisit the panes you opened, using Command-[ and Command-] as in System Settings. Selecting a new pane after going back clears forward history; reselecting the current pane preserves it. The last pane still restores at launch, while navigation history lasts only for the current app session. Hidden Debug panes are removed from history. On macOS 26 and later, the controls use the native toolbar; macOS 14/15 retain the native window title and show the controls above the pane content. The native window title stays set on every version for accessibility and the Window menu. About and Acknowledgements share this history. Opening About explicitly returns to its root; reopening Settings preserves the current destination during the session. Only the pane, not a subpage or history, restores after relaunch.
 - Dock presence follows startup and actual window transitions instead of rescanning windows on every app update. Scheduled Sparkle alerts still request temporary Dock presence, including alerts shown behind another app.
 - Menu → Highlight menu cards on hover is on by default. Turn it off to keep normal text and usage-bar colors on provider cards, Overview cards, and Refresh while hovering. Keyboard selection stays visible; clicks and submenus are unchanged. The choice persists locally across restarts.
@@ -109,6 +116,9 @@ Stacked rows with leading window labels align their values and meters after the 
   both appear when known weekly quota-summary data is available. The separate Gemini provider reports
   Pro/Flash quotas, not these Antigravity family allowances; it does not synthesize a weekly quota.
 - Layout palette chips use their natural label widths and wrap into rows instead of squeezing longer token names into equal-width columns.
+- Clock times show the local time today, a localized tomorrow label the next day, and an abbreviated weekday
+  two to six calendar days ahead. At seven days and beyond they show the month and day. This applies to
+  menu cards and **Reset at** tokens, including named Antigravity windows.
 - Time tokens offer Session and Weekly variants of Resets in and Reset at, including in conditional branches.
   Hidden conditional reset tokens do not schedule display refreshes. Clock-based conditions still schedule their
   own updates so the reset appears when its condition changes.
@@ -224,9 +234,35 @@ model-generic token label while the rendered menu-bar prefix and accessibility l
   attributed text rendering. Critter and bar styles keep their existing renderers.
 
 ## Menu card
+
+Compare the [Focus popup](screenshots/focus-popup-dark.png),
+[provider card](screenshots/usage-menu-light.png) and credit history in
+[light](screenshots/credits-history-light.png) and [dark](screenshots/credits-history-dark.png) appearances.
+These previews use synthetic data.
+
+- The popup uses a 16-point inset for provider cards, Overview, compact accounts and detail views.
+  Two simple quotas share a dial with separate labels and reset times. Single and compact rows
+  keep small rings. Percentages follow the configured used or remaining convention. Pace, warning and workday markers keep their linear
+  scale, as do synthetic credit lanes. Recent providers in Focus show remaining allowance.
+- [Storage](screenshots/storage-menu-dark.png) shows each folder’s share of the total. Hover over a folder
+  to identify its arc and byte count. Copy its path from the row or expand Other for smaller folders.
+  Expand Cleanup ideas for the consequences of clearing each path. [Light appearance](screenshots/storage-menu-light.png)
+- [Usage](screenshots/usage-dark.png) ranks services by credits. Days without service details appear
+  under Other when the feed includes both kinds of days. [Status](screenshots/status-dark.png) shows the
+  operational count and lists affected services first. Expand a group to inspect its members.
+- [Cost history](screenshots/cost-dark.png) shows the estimate and tokens above the display selector.
+  Hover over the chart for daily details. [Overview](screenshots/overview-dark.png) shows how many
+  subscriptions have spend data. Plan history pairs the selected window with its utilization dial.
+- The selected account has a tinted outline. System Account keeps native selection and checkmarks.
+  Menu actions retain their keyboard shortcuts.
 - Cards with a history submenu show the active menu selection; deselecting the card clears it. Credits and other sections are separate menu items, so selecting usage does not highlight them.
 - Two-column statistics headings wrap to keep the full localized label readable, including estimated current-window tokens.
-- Provider-specific rows with resets (countdown by default; optional absolute clock display). Primary, secondary,
+- **Settings → Menu → Usage → Reset times** offers **Countdown** (default), **Clock time**, and
+  **Countdown + Clock time**. The combined option adds the same localized clock in parentheses to future
+  quota countdowns in the open menu. Expired quotas show “Resets now” and text-only resets appear once.
+  The menu bar, CLI and settings previews keep the previous single style. Explicit **Reset at** and
+  **Resets in** layout tokens keep their chosen format and quota window.
+- Provider-specific rows with resets. Primary, secondary,
   tertiary, and extra windows render when the provider snapshot has data for them.
 - Manual refresh updates the open card subtitle and persistent Refresh-row spinner in place. Repeated clicks share the
   active request, and the existing row geometry remains fixed through success or failure.
@@ -246,7 +282,7 @@ model-generic token label while the rendered menu-bar prefix and accessibility l
 - At four or more accounts, compact stacked rows show each constrained quota (up to two) with its own reset time.
   Healthy rows show the quota with the least remaining capacity. Percentages and resets stay scoped to the same
   account and window; a sooner reset on another quota does not replace the limiting quota's reset.
-- Compact rows use the existing Reset times countdown/absolute preference and shared formatter. Missing reset data
+- Compact rows use the same Reset times preference and shared formatter. Missing reset data
   leaves the quota label and percentage visible without inventing a time. Long localized details wrap, and VoiceOver
   includes the reset. Click a row to expand its full card; segmented cards keep their existing reset presentation.
 - Primary compact quotas honor the provider's menu-card reset policy: balance descriptions are not presented as

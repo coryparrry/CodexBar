@@ -445,7 +445,6 @@ public struct ProviderStorageScanner: @unchecked Sendable {
         if Task.isCancelled { return DirectoryScanResult() }
         // Preserve the original traversal URL; enumerators can resolve macOS path aliases.
         let rootPath = url.standardizedFileURL.path
-        let rootIsStandardized = url.path == rootPath
         let pathPrefix = rootPath.hasSuffix("/") ? rootPath : "\(rootPath)/"
         let keys: Set<URLResourceKey> = [
             .isDirectoryKey,
@@ -454,10 +453,17 @@ public struct ProviderStorageScanner: @unchecked Sendable {
             .fileSizeKey,
         ]
 
+        var prefetchKeys = Array(keys)
+        #if os(macOS)
+        // Prefetch the count, but request it separately for directories. Including this key
+        // in a regular file's resourceValues query can return an empty set on macOS.
+        let directoryKeys: Set<URLResourceKey> = [.directoryEntryCountKey, .isReadableKey]
+        prefetchKeys.append(contentsOf: directoryKeys)
+        #endif
         let unreadableCollector = ProviderStorageUnreadablePathCollector()
         guard let enumerator = self.fileManager.enumerator(
             at: url,
-            includingPropertiesForKeys: Array(keys),
+            includingPropertiesForKeys: prefetchKeys,
             options: [.skipsPackageDescendants],
             errorHandler: { url, _ in
                 unreadableCollector.append(url.path)
@@ -468,11 +474,16 @@ public struct ProviderStorageScanner: @unchecked Sendable {
         }
 
         var result = DirectoryScanResult()
-        var componentPaths: [String: String] = [:]
+        // DirectoryEnumerator walks depth first. Resolve the component once per root child,
+        // including when the enumerator expands a path alias such as /tmp.
+        var componentPath: String?
         for case let itemURL as URL in enumerator {
             if Task.isCancelled {
                 enumerator.skipDescendants()
                 break
+            }
+            if enumerator.level == 1 {
+                componentPath = pathPrefix + itemURL.lastPathComponent
             }
             guard let itemValues = try? itemURL.resourceValues(forKeys: keys) else {
                 unreadableCollector.append(itemURL.path)
@@ -484,43 +495,28 @@ public struct ProviderStorageScanner: @unchecked Sendable {
                 }
                 continue
             }
+            #if os(macOS)
+            if itemValues.isDirectory == true {
+                // Missing counts mean the volume cannot answer cheaply. Traverse as usual.
+                // Let the enumerator report permission errors even on empty directories.
+                if let directory = try? itemURL.resourceValues(forKeys: directoryKeys),
+                   directory.directoryEntryCount == 0, directory.isReadable == true
+                {
+                    enumerator.skipDescendants()
+                }
+                continue
+            }
+            #endif
             if itemValues.isRegularFile == true {
                 let bytes = Int64(itemValues.fileSize ?? 0)
                 result.bytes += bytes
-                if bytes > 0,
-                   let componentPath = self.topLevelComponentPath(
-                       for: itemURL,
-                       pathPrefix: pathPrefix,
-                       rootIsStandardized: rootIsStandardized,
-                       componentPaths: &componentPaths)
-                {
+                if bytes > 0, let componentPath {
                     result.componentBytes[componentPath, default: 0] += bytes
                 }
             }
         }
         result.unreadablePaths = unreadableCollector.paths
         return result
-    }
-
-    private func topLevelComponentPath(
-        for url: URL,
-        pathPrefix: String,
-        rootIsStandardized: Bool,
-        componentPaths: inout [String: String]) -> String?
-    {
-        let enumeratedPath = url.path
-        let itemPath = rootIsStandardized && enumeratedPath.hasPrefix(pathPrefix)
-            ? enumeratedPath
-            : url.standardizedFileURL.path
-        guard itemPath.hasPrefix(pathPrefix) else { return nil }
-        guard let first = itemPath.dropFirst(pathPrefix.count).split(separator: "/", maxSplits: 1).first else {
-            return nil
-        }
-        let name = String(first)
-        if let cached = componentPaths[name] { return cached }
-        let path = pathPrefix + name
-        componentPaths[name] = path
-        return path
     }
 }
 

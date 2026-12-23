@@ -36,12 +36,14 @@ extension CostUsageScanner {
             ?? modelsDevCatalogLoader(modelsDevCacheRoot)
             ?? ModelsDevCatalog(providers: [:])
         let pricingResolver = CostUsagePricing.CodexResolver(catalog: resolvedModelsDevCatalog)
+        let customPricing = CostUsagePricing.customPricingOverlay()
         let daily = Self.buildCodexReportFromCache(
             cache: cache,
             range: range,
             modelsDevCatalog: resolvedModelsDevCatalog,
             priorityTurns: priorityTurns,
-            pricingResolver: pricingResolver)
+            pricingResolver: pricingResolver,
+            customPricing: customPricing)
         guard includeBreakdowns else { return (daily, [], []) }
         var latestSessions: [String: (usage: CostUsageFileUsage, report: CostUsageDailyReport, path: String)] = [:]
         let projectPathResolver = CodexCanonicalProjectPathResolver()
@@ -63,7 +65,9 @@ extension CostUsageScanner {
                 range: range,
                 modelsDevCatalog: resolvedModelsDevCatalog,
                 priorityTurns: priorityTurns,
-                pricingResolver: pricingResolver)
+                pricingResolver: pricingResolver,
+                customPricing: customPricing,
+                includeTemporalBuckets: false)
             let includeSession = sessionRoots.map {
                 Self.isWithinCodexRoots(fileURL: URL(fileURLWithPath: filePath), roots: $0)
             } ?? true
@@ -113,7 +117,9 @@ extension CostUsageScanner {
                 range: range,
                 modelsDevCatalog: resolvedModelsDevCatalog,
                 priorityTurns: priorityTurns,
-                pricingResolver: pricingResolver)
+                pricingResolver: pricingResolver,
+                customPricing: customPricing,
+                includeTemporalBuckets: false)
             let resolvedPath = projectPath.isEmpty ? nil : projectPath
             return CostUsageProjectBreakdown(
                 name: Self.codexProjectName(path: resolvedPath),
@@ -132,16 +138,17 @@ extension CostUsageScanner {
             }
             return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
         }
-        let databaseURL = CostUsageStore.databaseURL(cacheRoot: modelsDevCacheRoot)
+        let location = CostUsageStoreLocation(cacheRoot: modelsDevCacheRoot)
         let sessions = latestSessions.compactMap { id, file -> CostUsageSessionBreakdown? in
             let performanceSamples = Self.codexTurnPerformanceSamples(usage: file.usage, range: range)
             // A turn can complete after midnight with all billed requests on the previous day.
             guard !file.report.data.isEmpty || !performanceSamples.isEmpty else { return nil }
             return Self.codexSessionBreakdown(
                 detailSource: CostUsageSessionDetailSource(
-                    databaseURL: databaseURL,
+                    databaseURL: location.databaseURL,
                     sessionSource: SessionToolActivitySource(fileURL: URL(fileURLWithPath: file.path), sessionID: id),
-                    parsedBytes: file.usage.parsedBytes),
+                    parsedBytes: file.usage.parsedBytes,
+                    modelsDevCacheRoot: location.cacheRoot),
                 usage: file.usage,
                 report: file.report,
                 projectPathResolver: projectPathResolver,

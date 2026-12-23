@@ -114,6 +114,9 @@ extension UsageStore {
         let throughputScope: ProviderModelRateLimitScope? = isLive
             ? self.settings.modelRateLimitScope(for: provider)
             : account?.tokenAccountID.map { .tokenAccount($0) }
+        // Provider-specific by design: Codex Focus has no cost submenu for summary-only snapshots.
+        let focusCosts = isLive && !isSettings && provider == .codex && self.settings.codexFocusMenu &&
+            self.settings.isCostUsageEffectivelyEnabled(for: provider)
         return UsageMenuCardView.Model.Input(
             provider: provider,
             throughputPresentation: snapshot?.throughput.flatMap {
@@ -152,13 +155,14 @@ extension UsageStore {
             dashboardRefreshFailed: isLive && self.lastOpenAIDashboardError != nil,
             limitsAvailability: isSettings && !isLive ? nil : self.knownLimitsAvailability(for: provider),
             usageBarsShowUsed: self.settings.usageBarsShowUsed,
-            resetTimeDisplayStyle: self.settings.resetTimeDisplayStyle,
+            resetTimeDisplayStyle: isSettings
+                ? self.settings.resetTimeDisplayStyle : self.settings.menuResetTimeDisplayStyle,
             tokenCostUsageEnabled: self.settings.isCostUsageEffectivelyEnabled(for: provider),
             tokenCostIsRefreshing: !isSettings && self.tokenCostRefreshIsActive(for: provider),
             codexLocalSessionCostLedgerEnabled: self.settings.codexLocalSessionCostLedgerEnabled,
             // Settings exposes available costs regardless of the menu's display style.
-            costSummaryInlineEnabled: isSettings || self.settings.costSummaryShowsInline(for: provider),
-            tokenCostMenuSectionEnabled: isSettings
+            costSummaryInlineEnabled: isSettings || focusCosts || self.settings.costSummaryShowsInline(for: provider),
+            tokenCostMenuSectionEnabled: isSettings || focusCosts
                 ? self.settings.isCostUsageEffectivelyEnabled(for: provider)
                 : descriptor.tokenCost.showsCostMenuSection && self.settings.costSummaryShowsSubmenu(for: provider),
             costComparisonPeriodsEnabled: !isSettings && self.settings.costComparisonPeriodsEnabled,

@@ -23,8 +23,8 @@ struct AdaptiveReplayModeTests {
         let policy = AgentAwareAdaptiveReplayPolicy()
 
         #expect(policy.name == "adaptive-activity")
-        #expect(policy.decide(self.input(menuAge: 2 * 3600, activityAge: 10)).delaySeconds == 300)
-        #expect(policy.decide(self.input(menuAge: nil, activityAge: 10)).delaySeconds == 300)
+        #expect(policy.decide(self.input(menuAge: 2 * 3600, activityAge: 10)).delaySeconds == 60)
+        #expect(policy.decide(self.input(menuAge: nil, activityAge: 10)).delaySeconds == 60)
         #expect(policy.decide(self.input(menuAge: nil, activityAge: 10)).reason == "codingActivity")
     }
 
@@ -38,11 +38,11 @@ struct AdaptiveReplayModeTests {
     }
 
     @Test
-    func `agent aware adaptive preserves recent warm constrained and boundary decisions`() {
+    func `agent aware adaptive accelerates recent and warm decisions until activity expires`() {
         let policy = AgentAwareAdaptiveReplayPolicy()
 
-        #expect(policy.decide(self.input(menuAge: 60, activityAge: 10)).delaySeconds == 120)
-        #expect(policy.decide(self.input(menuAge: 600, activityAge: 10)).delaySeconds == 300)
+        #expect(policy.decide(self.input(menuAge: 60, activityAge: 10)).delaySeconds == 60)
+        #expect(policy.decide(self.input(menuAge: 600, activityAge: 10)).delaySeconds == 60)
         #expect(policy.decide(self.input(menuAge: nil, activityAge: 10, constrained: true)).delaySeconds == 1800)
         #expect(policy.decide(self.input(menuAge: nil, activityAge: 300)).delaySeconds == 1800)
         #expect(policy.decide(self.input(menuAge: nil, activityAge: nil)).delaySeconds == 1800)
@@ -98,8 +98,10 @@ struct AdaptiveReplayModeTests {
 
         let metrics = ReplayEngine.run(trace: trace, policy: AgentAwareAdaptiveReplayPolicy())
 
-        #expect(metrics.totalRefreshCount == 2)
-        #expect(metrics.codingActiveDecisionCount == 1)
+        // Active ticks at 60 and 120 seconds, then the menu-only tick at 240.
+        #expect(metrics.totalRefreshCount == 3)
+        #expect(metrics.codingActiveDecisionCount == 2)
+        #expect(metrics.codingActiveDelayViolationCount == 0)
     }
 
     @Test
@@ -123,7 +125,7 @@ struct AdaptiveReplayModeTests {
     }
 
     @Test
-    func `manual policy counts as slower than the active freshness cap`() {
+    func `manual and two-minute policies count as slower than the active freshness cap`() {
         let trace: [AdaptiveRefreshTraceRecord] = [
             .decision(
                 timestamp: Self.now,
@@ -136,6 +138,9 @@ struct AdaptiveReplayModeTests {
             .refreshCompleted(timestamp: Self.now.addingTimeInterval(600)),
         ]
 
+        let slower = ReplayEngine.run(trace: trace, policy: FixedIntervalPolicy(minutes: 2))
+        #expect(slower.codingActiveDecisionCount > 0)
+        #expect(slower.codingActiveDelayViolationCount == slower.codingActiveDecisionCount)
         let metrics = ReplayEngine.run(trace: trace, policy: ManualPolicy())
 
         #expect(metrics.codingActiveDecisionCount == 1)

@@ -5,6 +5,8 @@ import SwiftUI
 
 struct OverviewSpendSummary: Equatable {
     let primarySpendText: String
+    let pricedCount: Int
+    let subscriptionCount: Int
     let providerCoverageText: String
     let tokenText: String?
     let historyCoverageText: String
@@ -29,6 +31,8 @@ struct OverviewSpendSummary: Equatable {
         let isPartial = pricedProviderCount > 0 &&
             (resolvedKnownCostProviderCount ?? pricedProviderCount) < providerCount
         self.isPartial = isPartial
+        self.pricedCount = pricedProviderCount
+        self.subscriptionCount = providerCount
 
         if model.groups.isEmpty {
             self.primarySpendText = providerCount > 0 && resolvedKnownCostProviderCount == providerCount
@@ -100,29 +104,32 @@ struct OverviewSpendSummaryCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
-                Text(L("Usage & Spend"))
-                    .font(.headline.weight(.semibold))
-                Text("·")
-                Text(spendDashboardDayRangeText(self.days))
+                Label(L("Usage & Spend"), systemImage: "chart.xyaxis.line")
+                    .font(.usageHeading)
+                Spacer(minLength: 4)
+                Text(spendDashboardDayRangeText(self.days)).usageBadge()
             }
-            .foregroundStyle(.secondary)
 
-            Text(self.summary.primarySpendText)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .monospacedDigit()
-                .lineLimit(2)
-
-            HStack(spacing: 8) {
-                Text(self.summary.providerCoverageText)
-                if let tokenText = self.summary.tokenText {
-                    Text("·")
-                    Text(tokenText)
+            HStack(spacing: 12) {
+                if self.summary.subscriptionCount > 0 {
+                    MenuDistributionDial(slices: [
+                        .init(value: Double(self.summary.pricedCount), color: .teal),
+                        .init(
+                            value: Double(self.summary.subscriptionCount - self.summary.pricedCount),
+                            color: .primary.opacity(0.08)),
+                    ], diameter: 76) {
+                        Text("\(self.summary.pricedCount)/\(self.summary.subscriptionCount)").font(.menuValue)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(self.summary.primarySpendText).font(.usageTotal).lineLimit(2).minimumScaleFactor(0.8)
+                    if let tokenText = self.summary.tokenText {
+                        Text(tokenText).font(.headline).monospacedDigit()
+                    }
+                    Text(self.summary.providerCoverageText).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-
+            Divider()
             Text("\(self.summary.historyCoverageText) · \(self.summary.provenanceText)")
                 .font(.caption)
                 .foregroundStyle(.secondary)

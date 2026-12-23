@@ -16,6 +16,28 @@ import ci_swift_test_by_suite as runner
 from direct_swift_test_groups import InventoryMismatch, checked, pool_timeout, prepare_runtime, run_pool, run_worker, runtime_environment, selected_tests, xctest_inventory
 
 
+class LocalWorkerTests(unittest.TestCase):
+    def workers(self, *arguments, platform="darwin", cpus=10, **environment):
+        with patch.object(runner.sys, "argv", ["test.sh", *arguments]), \
+                patch.object(runner.sys, "platform", platform), \
+                patch.object(runner.os, "cpu_count", return_value=cpus), \
+                patch.dict(os.environ, environment, clear=True):
+            return runner.parse_args().direct_workers
+
+    def test_local_workers_respect_capacity_and_explicit_choices(self):
+        self.assertEqual(self.workers("--local-workers"), 8)
+        self.assertEqual(self.workers("--local-workers", cpus=4), 4)
+        self.assertEqual(self.workers("--local-workers", "--direct-workers", "2"), 2)
+        self.assertIsNone(self.workers())
+
+    def test_automatic_parallelism_is_local_to_prompt_free_macs(self):
+        for options in [{"CI": "true"}, {"GITHUB_ACTIONS": "true"}, {"platform": "linux"},
+                        {"CODEXBAR_ALLOW_TEST_KEYCHAIN_ACCESS": "1"}]:
+            with self.subTest(options=options):
+                self.assertIsNone(self.workers("--local-workers", **options))
+        self.assertEqual(self.workers("--local-workers", "--direct-workers", "2", CI="true"), 2)
+
+
 class DiscoveryHomeCleanupTests(unittest.TestCase):
     def test_discovery_unmounts_toolchain_before_removing_home(self):
         home = None
@@ -334,13 +356,14 @@ class DirectSwiftTestGroupsTests(unittest.TestCase):
                         self.assertEqual(prepare.call_args.args[1], serial_groups)
                         serial.assert_not_called()
 
-    def run_mock_pool(self, codes, group_size=1, retry=True, group_count=1, output=b""):
+    def run_mock_pool(self, codes, group_size=1, retry=True, group_count=1, output=b"", benchmark=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             manifest = root / "manifest.json"
             manifest.write_text(json.dumps({"groups": [[{"name": str(index)} for index in range(group_size)]
                                                       for _ in range(group_count)],
-                "timeout": 180, "workers": 1, "retry_non_timeout_failures": retry, "runtime": {"products": [{}]}}))
+                "timeout": 180, "workers": 1, "retry_non_timeout_failures": retry,
+                "benchmark": benchmark, "runtime": {"products": [{}]}}))
             codes = iter(codes)
             def run(command, **kwargs):
                 kwargs["stdout"].buffer.write(output)
@@ -361,6 +384,12 @@ class DirectSwiftTestGroupsTests(unittest.TestCase):
                 self.assertEqual(result, 42)
                 self.assertEqual(calls, attempts)
                 self.assertEqual(len(records), 1)
+
+    def test_benchmark_runs_all_groups_and_preserves_failure(self):
+        result, records, calls = self.run_mock_pool([42, 0, 124], group_count=3, benchmark=True)
+        self.assertEqual(calls, 3)
+        self.assertNotEqual(result, 0)
+        self.assertCountEqual([record["code"] for record in records], [42, 0, 124])
 
     def test_pool_preserves_singleton_timeout_and_arbitrary_failure_codes(self):
         for code in [124, 42]:

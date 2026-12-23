@@ -49,6 +49,12 @@ struct OpenAIDashboardCacheMaintenanceTests {
 
     @Test
     func `cold child process sweeps a real isolated WebKit store`() throws {
+        // A second fresh home must not inherit the first child's daily sweep timestamp.
+        try self.sweepInColdChild()
+        try self.sweepInColdChild()
+    }
+
+    private func sweepInColdChild() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: home) }
         let executable = TestBuildProducts.executableURL(named: "CodexBar")

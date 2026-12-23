@@ -28,9 +28,8 @@ final class ProviderSwitcherView: NSView {
     private var quotaIndicators: [ObjectIdentifier: QuotaIndicator] = [:]
     private var hoverTrackingArea: NSTrackingArea?
     private var desiredWidths: [CGFloat] = []
-    private let selectedBackground = NSColor.controlAccentColor.cgColor
     private let unselectedBackground = NSColor.clear.cgColor
-    private let selectedTextColor = NSColor.white
+    private let selectedTextColor = NSColor.labelColor
     private let unselectedTextColor = NSColor.secondaryLabelColor
     private let stackedIcons: Bool
     private let rowCount: Int
@@ -146,7 +145,8 @@ final class ProviderSwitcherView: NSView {
             button.contentTintColor = self.unselectedTextColor
             button.alignment = .center
             button.wantsLayer = true
-            button.layer?.cornerRadius = 6
+            button.layer?.cornerCurve = .continuous
+            button.layer?.cornerRadius = min(12, self.rowHeight / 2)
             button.state = (selected == segment.selection) ? .on : .off
             button.toolTip = nil
             button.translatesAutoresizingMaskIntoConstraints = false
@@ -562,7 +562,7 @@ final class ProviderSwitcherView: NSView {
             let isHovered = self.hoveredButtonTag == button.tag
             button.contentTintColor = isSelected ? self.selectedTextColor : self.unselectedTextColor
             button.layer?.backgroundColor = if isSelected {
-                self.selectedBackground
+                NSColor.labelColor.withAlphaComponent(0.14).cgColor
             } else if isHovered {
                 self.hoverPlateColor()
             } else {
@@ -910,14 +910,10 @@ extension ProviderSwitcherView {
 final class TokenAccountSwitcherView: NSView {
     private let onSelect: (Int) -> Task<Void, Never>?
     private var selectedIndex: Int
-    private var buttons: [NSButton] = []
+    private var buttons: [PaddedToggleButton] = []
     private let preferredSize: NSSize
     private let rowSpacing: CGFloat = 4
     private let rowHeight: CGFloat = 26
-    private let selectedBackground = NSColor.controlAccentColor.cgColor
-    private let unselectedBackground = NSColor.clear.cgColor
-    private let selectedTextColor = NSColor.white
-    private let unselectedTextColor = NSColor.secondaryLabelColor
 
     init(
         accounts: [ProviderTokenAccount],
@@ -982,7 +978,6 @@ final class TokenAccountSwitcherView: NSView {
                 button.cell?.lineBreakMode = account.displayName.contains("@") ? .byTruncatingMiddle : .byTruncatingTail
                 button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
                 button.wantsLayer = true
-                button.layer?.cornerRadius = 6
                 row.addArrangedSubview(button)
                 self.buttons.append(button)
             }
@@ -1004,9 +999,7 @@ final class TokenAccountSwitcherView: NSView {
     private func updateButtonStyles() {
         for (index, button) in self.buttons.enumerated() {
             let selected = index == self.selectedIndex
-            button.state = selected ? .on : .off
-            button.layer?.backgroundColor = selected ? self.selectedBackground : self.unselectedBackground
-            button.contentTintColor = selected ? self.selectedTextColor : self.unselectedTextColor
+            button.showAccountSelection(selected)
         }
     }
 
